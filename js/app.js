@@ -955,7 +955,7 @@ async function grossZeigen(d) {
   grossFreigeben();
   if (d.vb) img.src = d.vb; else img.removeAttribute("src");
   hinweis.textContent = "Erstelle Vorschau …";
-  if (!dlg.open) dlg.showModal();
+  if (!dlg.open) { dlg.showModal(); $("gross-zu").focus(); }   // Fokus in den Dialog
   const e = formularLesen();
   try {
     const breite = Math.round(Math.min(860, window.innerWidth - 64) * pixelDichte());
@@ -1835,7 +1835,13 @@ function init() {
   // Groß-Ansicht der Vorschau
   $("gross-zu").addEventListener("click", () => $("gross").close());
   $("gross").addEventListener("click", ev => { if (ev.target === $("gross")) $("gross").close(); });
-  $("gross").addEventListener("close", () => { vb.grossEintrag = null; $("gross-bild").removeAttribute("src"); grossFreigeben(); });
+  $("gross").addEventListener("close", () => {
+    const d = vb.grossEintrag;
+    vb.grossEintrag = null; $("gross-bild").removeAttribute("src"); grossFreigeben();
+    // Fokus zurück auf das Vorschaubild derselben Datei (auch wenn die Zeile inzwischen neu aufgebaut wurde)
+    const k = d && vb.knoepfe.get(d);
+    if (k && k.isConnected) k.focus();
+  });
 
   // Bereiche, Ansichten, Hinweise
   window.addEventListener("hashchange", () => bereichZeigen(true));
