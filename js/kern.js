@@ -232,6 +232,7 @@ function pruefeUeberdeckung(mupdf, bytes, nr, e, schriftBytes, versatzMm = 0, ma
 
 // ---------- Schon gestempelt? ----------
 // „Beilage ./A“, „./A“ bzw. „./12“, „Anlage K 1“ bzw. „Anlage 3“ im oberen Bereich der ersten Seite
+// oder in einem Kommentar der ersten Seite (FreeText- oder Stamp-Annotation, z.B. aus Acrobat)
 const STEMPEL_MUSTER = [
   /Beilage\s*\.\/\s?[A-Z0-9]/,
   /(?:^|[\s(])\.\/\s?(?:[A-Z]{1,3}|\d{1,4}(?:-\d{1,4})?)(?=$|[\s,.;:)])/,
@@ -255,6 +256,14 @@ function vorhandenerStempel(doc, anteil = 0.2) {
     });
   } finally {
     try { st.destroy(); } catch (_) {}
+  }
+  // Kommentare gehören nicht zum Seiteninhalt und fehlen daher im Structured Text: Inhalt jedes Kommentars prüfen
+  if (page.getAnnotations) {
+    for (const a of page.getAnnotations()) {
+      let text = "";
+      try { text = a.getContents() || ""; } catch (_) { continue; }
+      for (const z of text.split(/\r\n?|\n/)) zeilen.push(z);
+    }
   }
   for (const z of zeilen) if (STEMPEL_MUSTER.some(m => m.test(z))) return z.trim().replace(/\s+/g, " ").slice(0, 40);
   return null;

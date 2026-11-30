@@ -396,7 +396,7 @@ function tabelleZeichnen() {
       const c = document.createElement("span");
       c.className = "chip warn gestempelt";
       c.textContent = "bereits gestempelt?";
-      c.title = `Oben auf Seite 1 steht schon „${d.gestempelt}“. Zum Stempeln trotzdem ankreuzen.`;
+      c.title = `Auf Seite 1 steht schon „${d.gestempelt}“ (oben oder in einem Kommentar). Zum Stempeln trotzdem ankreuzen.`;
       tdD.append(" ", c);
     }
     if (namen.has(d)) {
