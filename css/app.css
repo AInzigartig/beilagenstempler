@@ -14,13 +14,14 @@
   --ink: #16191f;
   --muted: #5b6270;
   --line: #d7dae0;
-  --accent: #4a2c7f;          /* Stempel-Violett */
+  --accent: #8e1b23;          /* Siegelrot: nur Marke, Hauptknopf, Auswahl, Fokus */
   --accent-ink: #ffffff;
-  --accent-soft: #ece6f7;
+  --accent-soft: #f7e6e7;
   --ok: #1d6b45;
   --ok-soft: #e3f1e9;
-  --warn: #a3291b;
-  --warn-bg: #fbe8e5;
+  --warn: #8a5300;            /* Bernstein: Warnungen */
+  --warn-bg: #fdf0d5;
+  --fehler-bg: #e6e8ec;       /* Fehler: neutral, immer mit Symbol und Text */
   --off: #9aa0aa;
   --paper: #ffffff;
   --paper-line: #d7dae0;
@@ -33,15 +34,15 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #111318; --surface: #1a1d23; --ink: #e7e9ee; --muted: #9ba2ae; --line: #2d3139;
-    --accent: #c7b6ec; --accent-ink: #111318; --accent-soft: #2a2338; --ok: #74d3a0; --ok-soft: #1b2d24;
-    --warn: #f3a397; --warn-bg: #3b201c; --off: #687080; --paper: #ffffff; --paper-line: #cfd3da;
+    --accent: #f0a5a8; --accent-ink: #111318; --accent-soft: #3a1f22; --ok: #74d3a0; --ok-soft: #1b2d24;
+    --warn: #f5c46b; --warn-bg: #3a2c12; --fehler-bg: #2d3139; --off: #687080; --paper: #ffffff; --paper-line: #cfd3da;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #111318; --surface: #1a1d23; --ink: #e7e9ee; --muted: #9ba2ae; --line: #2d3139;
-  --accent: #c7b6ec; --accent-ink: #111318; --accent-soft: #2a2338; --ok: #74d3a0; --ok-soft: #1b2d24;
-  --warn: #f3a397; --warn-bg: #3b201c; --off: #687080; --paper: #ffffff; --paper-line: #cfd3da;
+  --accent: #f0a5a8; --accent-ink: #111318; --accent-soft: #3a1f22; --ok: #74d3a0; --ok-soft: #1b2d24;
+  --warn: #f5c46b; --warn-bg: #3a2c12; --fehler-bg: #2d3139; --off: #687080; --paper: #ffffff; --paper-line: #cfd3da;
   color-scheme: dark;
 }
 
@@ -61,7 +62,7 @@ code { font-family: var(--font-mono); font-size: 0.92em; }
 /* Kopf */
 .kopf { padding-block: 26px 18px; display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: flex-end; justify-content: space-between; }
 .marke-name { display: flex; align-items: center; gap: 12px; }
-.marke-name svg { flex: none; }
+.marke-name svg { flex: none; color: var(--accent); }
 .kopf h1 { font: 650 28px/1.15 var(--font-titel); margin: 0; letter-spacing: -0.01em; }
 .kopf .unterzeile { margin: 6px 0 0; color: var(--muted); max-width: 62ch; }
 .vertrauen { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 0; padding: 0; list-style: none; }
@@ -123,7 +124,7 @@ tr.beispiel td { color: var(--muted); font-style: italic; }
 td.vb { padding-block: 5px; }
 .vb-knopf { display: block; width: 46px; min-height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 3px; background: var(--paper); cursor: zoom-in; overflow: hidden; }
 .vb-knopf img { display: block; width: 100%; height: auto; }
-.vb-knopf.leer { height: 65px; background: var(--accent-soft); }
+.vb-knopf.leer { height: 65px; background: var(--fehler-bg); }
 .vb-knopf.leer img { display: none; }
 .vb-knopf.veraltet img { opacity: 0.45; }
 .vb-knopf:disabled { cursor: default; opacity: 0.5; }
@@ -143,7 +144,12 @@ dialog.gross::backdrop { background: rgba(0, 0, 0, 0.55); }
 .aktion .status.voll { flex-basis: 100%; }
 .aktion .status.voll:empty { display: none; }
 .status.ok { color: var(--ok); font-weight: 600; }
-.status.fehler { color: var(--warn); font-weight: 600; }
+.status.warnung { color: var(--warn); font-weight: 600; }
+.status.fehler { color: var(--ink); font-weight: 700; }
+/* Symbole für Meldungen: eigene SVGs als Maske, Farbe aus currentColor (nie Farbe allein) */
+.status.warnung::before, .status.fehler::before, .pip-meldung.fehler::before { content: ""; display: inline-block; width: 1.1em; height: 1.1em; margin-right: 6px; vertical-align: -0.2em; background: currentColor; }
+.status.warnung::before { -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12 3.5 22 20H2z%22/%3E%3Cpath d=%22M12 10v4.5%22/%3E%3Ccircle cx=%2212%22 cy=%2217.3%22 r=%220.6%22 fill=%22black%22/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M12 3.5 22 20H2z%22/%3E%3Cpath d=%22M12 10v4.5%22/%3E%3Ccircle cx=%2212%22 cy=%2217.3%22 r=%220.6%22 fill=%22black%22/%3E%3C/svg%3E") center / contain no-repeat; }
+.status.fehler::before, .pip-meldung.fehler::before { -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%229%22/%3E%3Cpath d=%22M5.6 5.6l12.8 12.8%22/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22black%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%229%22/%3E%3Cpath d=%22M5.6 5.6l12.8 12.8%22/%3E%3C/svg%3E") center / contain no-repeat; }
 .balken { height: 6px; width: 100%; background: var(--accent-soft); border-radius: 3px; overflow: hidden; }
 .balken > div { height: 100%; width: 0; background: var(--accent); transition: width 0.2s; }
 @media (prefers-reduced-motion: reduce) { .balken > div { transition: none; } }
@@ -179,7 +185,7 @@ details.protokoll pre { font: 12px/1.5 var(--font-mono); background: var(--bg); 
 .pip-meldung { margin: 0; font-size: 13px; color: var(--muted); }
 .pip-meldung:empty { display: none; }
 .pip-meldung.ok { color: var(--ok); font-weight: 600; }
-.pip-meldung.fehler { color: var(--warn); font-weight: 600; }
+.pip-meldung.fehler { color: var(--ink); font-weight: 700; }
 .segment { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 .segment label { text-align: center; padding: 7px 4px; cursor: pointer; font-size: 14px; color: var(--ink); }
 .segment input { position: absolute; opacity: 0; pointer-events: none; }
@@ -230,13 +236,16 @@ details.protokoll pre { font: 12px/1.5 var(--font-mono); background: var(--bg); 
 .chip.neu { background: var(--accent-soft); color: var(--ink); }
 .chip.fern { border: 1px solid var(--line); color: var(--muted); }
 .chip.warn { background: var(--warn-bg); color: var(--warn); }
+.chip.fehler { background: var(--fehler-bg); color: var(--ink); }
+.chip.mit-symbol { display: inline-flex; align-items: center; gap: 4px; }
+.sym { width: 1.15em; height: 1.15em; flex: none; }
 /* Hinweise unter dem Stempeltext einer Zeile (Überdeckung, Versatz) */
 .zh { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 4px; font: 400 13px/1.4 var(--font-ui); color: var(--muted); }
 .zh .versatz { display: inline-flex; align-items: center; gap: 4px; }
 .zh .versatz input { width: 52px; font: 600 13px var(--font-mono); padding: 2px 5px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); color: var(--ink); }
 .textknopf.klein { font-size: 13px; }
 .weg { background: none; border: 0; color: var(--muted); font-size: 16px; line-height: 1; padding: 2px 6px; border-radius: 4px; margin-left: 2px; }
-.weg:hover { color: var(--warn); background: var(--warn-bg); }
+.weg:hover { color: var(--ink); background: var(--fehler-bg); }
 .karte.vz-gegner .nur-eigen { display: none !important; }
 .karte:not(.vz-gegner) .nur-gegner { display: none !important; }
 .karte.vz-gegner .vz-tabelle th:nth-child(1), .karte.vz-gegner .vz-tabelle td:nth-child(1) { width: 92px; }

@@ -74,6 +74,37 @@ const GRUNDLINIE = { sans: 0.8465, serif: 0.8375, mono: 0.7665 };
 const CSS_SCHRIFT = { sans: '"Stempel Sans", Arial, sans-serif', serif: '"Stempel Serif", "Times New Roman", serif', mono: '"Stempel Mono", "Courier New", monospace' };
 const DOCX_TYP = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
+// ---------- Symbole (eigene SVGs, per DOM erzeugt, kein innerHTML) ----------
+const SVG_NS = "http://www.w3.org/2000/svg";
+const SYMBOLE = {
+  fehler: [["circle", { cx: 12, cy: 12, r: 9 }], ["path", { d: "M5.6 5.6l12.8 12.8" }]],
+  warnung: [["path", { d: "M12 3.5 22 20H2z" }], ["path", { d: "M12 10v4.5" }], ["circle", { cx: 12, cy: 17.3, r: 0.6, fill: "currentColor" }]],
+  ok: [["path", { d: "M5 12.5l4.5 4.5L19 7.5" }]],
+  info: [["circle", { cx: 12, cy: 12, r: 9 }], ["path", { d: "M12 11v6" }], ["circle", { cx: 12, cy: 7.6, r: 0.6, fill: "currentColor" }]],
+  schloss: [["rect", { x: 5, y: 11, width: 14, height: 10, rx: 2 }], ["path", { d: "M8 11V8a4 4 0 0 1 8 0v3" }]],
+};
+function symbol(name, klasse) {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  svg.setAttribute("class", "sym" + (klasse ? " " + klasse : ""));
+  for (const a of ["fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin"]) svg.setAttribute(a, { fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round" }[a]);
+  for (const [tag, attr] of SYMBOLE[name] || []) {
+    const el = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attr)) el.setAttribute(k, String(v));
+    svg.appendChild(el);
+  }
+  return svg;
+}
+// Chip mit Symbol und Text (Farbe ist nie der einzige Bedeutungsträger)
+function chip(art, text, sym) {
+  const c = document.createElement("span");
+  c.className = `chip mit-symbol ${art}`;
+  c.append(symbol(sym || ({ warn: "warnung", fehler: "fehler", ok: "ok" }[art] || "info")), document.createTextNode(text));
+  return c;
+}
+
 // ---------- Speichern nur nach Zustimmung (localStorage, nur auf diesem Gerät) ----------
 const S = { merken: "beilagenstempler.merken", einst: "beilagenstempler.einstellungen", vz: "beilagenstempler.verzeichnis" };
 function lsLesen(k) { try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : null; } catch (_) { return null; } }
@@ -395,9 +426,8 @@ function tabelleZeichnen() {
 
     const tdD = zelle(d.name, "datei");
     if (d.gestempelt) {
-      const c = document.createElement("span");
-      c.className = "chip warn gestempelt";
-      c.textContent = "bereits gestempelt?";
+      const c = chip("warn", "bereits gestempelt?");
+      c.classList.add("gestempelt");
       c.title = `Auf Seite 1 steht schon „${d.gestempelt}“ (oben auf der Seite oder als Stempel-Kommentar). ` +
         (e.seiten === "keine" ? "Beim reinen Einbrennen bleibt die Datei ausgewählt." : "Zum Stempeln trotzdem ankreuzen.");
       tdD.append(" ", c);
@@ -421,7 +451,7 @@ function tabelleZeichnen() {
   if (!zustand.laeuft) {
     knopf.disabled = aktiv === 0;
     if (dop.size && !zustand.doppeltBestaetigt) {
-      statusSetzen(`Doppelt vergeben: ${[...dop].sort(vergleiche).join(", ")}. Bitte korrigieren oder trotzdem fortfahren.`, "fehler");
+      statusSetzen(`Doppelt vergeben: ${[...dop].sort(vergleiche).join(", ")}. Bitte korrigieren oder trotzdem fortfahren.`, "warnung");
       knopf.textContent = "Trotzdem fortfahren";
     } else {
       knopf.textContent = grundText;
@@ -467,7 +497,8 @@ function ueberAktuell(d, e) {
 
 function stempelZelle(d, e, i) {
   const td = zelle(null, "stempel");
-  td.appendChild(document.createTextNode(stempelVorschau(d, e)));
+  if (d.fehler) td.appendChild(chip("fehler", `${d.fehler}, wird übersprungen`));
+  else td.appendChild(document.createTextNode(stempelVorschau(d, e)));
   const zh = document.createElement("div");
   zh.className = "zh";
   td.appendChild(zh);
@@ -490,9 +521,7 @@ function zhAufbauen(zh, d, e, i) {
   if (!vbNr(d, e) || (!ueber && !versatz)) { zh.hidden = true; return; }
   zh.hidden = false;
   if (ueber) {
-    const c = document.createElement("span");
-    c.className = "chip warn";
-    c.textContent = "Stempel überdeckt Inhalt";
+    const c = chip("warn", "Stempel überdeckt Inhalt");
     c.title = `auf Seite ${ueber}`;
     zh.appendChild(c);
   }
@@ -526,8 +555,10 @@ function zaehlerSetzen(e) {
   const aktiv = zustand.eintraege.filter(d => wirksam(d, e)).length;
   const ueber = zustand.eintraege.filter(d => ueberAktuell(d, e)).length;
   const gest = zustand.eintraege.filter(d => d.gestempelt).length;
+  const weg = zustand.eintraege.filter(d => d.fehler).length;
   $("zaehler").textContent = `${zustand.eintraege.length} PDFs, ${aktiv} ausgewählt` +
-    (gest ? `, ${gest} bereits gestempelt?` : "") + (ueber ? `, ${ueber} mit überdecktem Inhalt` : "");
+    (gest ? `, ${gest} bereits gestempelt?` : "") + (ueber ? `, ${ueber} mit überdecktem Inhalt` : "") +
+    (weg ? `, ${weg} übersprungen` : "");
 }
 
 function vbZelle(d, e) {
@@ -798,7 +829,7 @@ async function starten() {
   if (zustand.laeuft) return;
   const e = formularLesen();
   if (!e.zielordner || /[\\/:*?"<>|]/.test(e.zielordner) || /^\.+$/.test(e.zielordner)) {
-    statusSetzen("Bitte einen gültigen Namen für den Unterordner angeben.", "fehler", true); return;
+    statusSetzen("Bitte einen gültigen Namen für den Unterordner angeben.", "warnung", true); return;
   }
   const auftraege = zustand.eintraege.filter(d => wirksam(d, e));
   const namen = zielNamen(e);
@@ -865,7 +896,7 @@ async function starten() {
   ergebnisse.length = 0;
 
   if (fehler) $("protokoll").open = true;
-  statusSetzen(`Fertig: ${ok} PDFs ${wo}${fehler ? `, ${fehler} Fehler (siehe Protokoll)` : ""}.`, fehler ? "fehler" : "ok", true);
+  statusSetzen(`Fertig: ${ok} PDFs ${wo}${fehler ? `, ${fehler} übersprungen (siehe Protokoll)` : ""}.`, fehler ? "warnung" : "ok", true);
   fertig();
 }
 
@@ -996,7 +1027,7 @@ function bereichFolge(vonRoh, bisRoh) {
 
 function gegnerBereich() {
   const folge = bereichFolge($("vz-von").value, $("vz-bis").value);
-  if (!folge.length) { vzStatus(B().bereichFehler, "fehler"); return; }
+  if (!folge.length) { vzStatus(B().bereichFehler, "warnung"); return; }
   const vorhanden = new Set(zustand.vz.gegner.map(e => e.nr));
   const vm = $("vz-neu").value.trim();
   let neu = 0;
