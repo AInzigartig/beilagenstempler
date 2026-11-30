@@ -84,7 +84,8 @@ function wText(el) {
         case "t": s += k.textContent; break;
         case "br": case "cr": s += "\n"; break;
         case "tab": s += " "; break;
-        case "delText": case "instrText": case "del": break;
+        // gelöschter und (bei verschobenem Text) der alte Platz zählen nicht, sonst stünde Verschobenes doppelt da
+        case "delText": case "instrText": case "del": case "moveFrom": break;
         case "p": if (s && !s.endsWith("\n")) s += "\n"; lauf(k); break;
         default: lauf(k);
       }
