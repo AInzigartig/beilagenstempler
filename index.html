@@ -47,7 +47,7 @@
       <div class="schritt"><span class="nr">3</span><h2 id="h-liste">Prüfen und stempeln</h2><span class="rechts" id="zaehler"></span></div>
       <div class="tabelle-wrap tabelle-hoehe">
         <table>
-          <thead><tr><th>Aktiv</th><th>Bezeichnung</th><th class="zahl">Seiten</th><th>Stempel</th><th>Datei</th></tr></thead>
+          <thead><tr><th>Aktiv</th><th>Vorschau</th><th>Bezeichnung</th><th class="zahl">Seiten</th><th>Stempel</th><th>Datei</th></tr></thead>
           <tbody id="zeilen"></tbody>
         </table>
       </div>
@@ -213,6 +213,14 @@
     <p>Die Bezeichnung lässt sich in der Liste auch händisch eintragen. Die Originale bleiben unverändert. Das Ergebnis landet in einem Unterordner oder kommt als Download.</p>
   </div>
 </section>
+
+<dialog class="gross" id="gross" aria-labelledby="gross-titel">
+  <div class="gross-innen">
+    <div class="gross-kopf"><h2 id="gross-titel"></h2><button type="button" class="textknopf" id="gross-zu">schließen</button></div>
+    <img id="gross-bild" alt="Vorschau der ersten Seite mit Stempel">
+    <p class="hinweis" id="gross-hinweis" role="status"></p>
+  </div>
+</dialog>
 
 <footer>
   <p>Ohne Gewähr: Bitte prüfen Sie das Ergebnis vor dem Einbringen. Ordner direkt speichern funktioniert in Edge und Chrome, andere Browser liefern eine ZIP-Datei.</p>

@@ -225,6 +225,33 @@ function bearbeitePdf(mupdf, bytes, nr, e, schriftBytes) {
   }
 }
 
+// Vorschau: erste Seite genau so gestempelt wie in bearbeitePdf (gleicher Stempelcode), als PNG.
+// Bearbeitet wird eine Kopie im Speicher; nichts wird gespeichert, das Original bleibt unberührt.
+// breitePx: Breite des Bildes in Pixeln
+function vorschauPng(mupdf, bytes, nr, e, schriftBytes, breitePx) {
+  const doc = new mupdf.PDFDocument(bytes);
+  try {
+    if (doc.needsPassword()) throw new Error("PDF ist passwortgeschützt");
+    if (e.einbrennen) doc.bake(true, true);
+    const n = doc.countPages();
+    const text = nr && schriftBytes ? stempelTexteFuerDokument(e, nr, n)[0] : null;
+    if (text) {
+      const schrift = SCHRIFTEN[e.schrift] || SCHRIFTEN.sans;
+      const font = new mupdf.Font((e.fett ? schrift.fett : schrift.normal).replace(/\.ttf$/, ""), schriftBytes);
+      const fontRef = eingebetteteSchrift(mupdf, doc, font, [text]);
+      stempleSeite(mupdf, doc, doc.loadPage(0), fontRef, font, text, e, schrift.versal);
+    }
+    const page = doc.loadPage(0);
+    const [x0, , x1] = page.getBounds();
+    const k = breitePx / Math.max(1, x1 - x0);
+    const pix = page.toPixmap(mupdf.Matrix.scale(k, k), mupdf.ColorSpace.DeviceRGB, false, true);
+    try { return { png: pix.asPNG(), seiten: n }; }
+    finally { try { pix.destroy(); } catch (_) {} }
+  } finally {
+    try { doc.destroy(); } catch (_) {}
+  }
+}
+
 // ---------- Voreinstellungen ----------
 const VOREINSTELLUNG = {
   at: {
@@ -241,5 +268,5 @@ const VOREINSTELLUNG = {
 
 if (typeof module !== "undefined") {
   module.exports = { RECHTSRAUM, trefferNummer, erkenneNummer, vergleiche, SCHRIFTEN, MM, stempelText,
-                     stempelTexteFuerDokument, bearbeitePdf, VOREINSTELLUNG };
+                     stempelTexteFuerDokument, bearbeitePdf, vorschauPng, VOREINSTELLUNG };
 }

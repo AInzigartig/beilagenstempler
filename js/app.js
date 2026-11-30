@@ -341,7 +341,9 @@ function tabelleZeichnen() {
       tr.className = "beispiel";
       const tdA = zelle(null);
       const m = document.createElement("span"); m.className = "marke"; m.textContent = "Beispiel"; tdA.appendChild(m);
-      tr.append(tdA, zelle(b.nr), zelle(String(b.seiten), "zahl"), zelle(stempelVorschau({ ...b, aktiv: true }, e), "stempel"), zelle(b.name, "datei"));
+      const tdV = zelle(null, "vb");
+      const platz = document.createElement("span"); platz.className = "vb-platz"; tdV.appendChild(platz);
+      tr.append(tdA, tdV, zelle(b.nr),zelle(String(b.seiten), "zahl"), zelle(stempelVorschau({ ...b, aktiv: true }, e), "stempel"), zelle(b.name, "datei"));
       tb.appendChild(tr);
     }
     $("zaehler").textContent = "";
@@ -385,9 +387,10 @@ function tabelleZeichnen() {
 
     const tdD = zelle(d.name, "datei");
     if (d.fehler) tdD.title = d.fehler;
-    tr.append(tdA, tdN, zelle(d.fehler ? "?" : (d.seiten ?? "…"), "zahl"), zelle(stempelVorschau(d, e), "stempel"), tdD);
+    tr.append(tdA, vbZelle(d, e), tdN, zelle(d.fehler ? "?" : (d.seiten ?? "…"), "zahl"), zelle(stempelVorschau(d, e), "stempel"), tdD);
     tb.appendChild(tr);
   });
+  vbBeobachten();
 
   $("hinweis-erkennung").hidden = e.seiten === "keine" || zustand.eintraege.every(d => d.nr || d.fehler);
   const aktiv = zustand.eintraege.filter(d => wirksam(d, e)).length;
@@ -401,6 +404,135 @@ function tabelleZeichnen() {
       knopf.textContent = grundText;
       if (!$("status").dataset.fest) statusSetzen(aktiv ? `Bereit: ${aktiv} PDFs.` : "Keine Datei ausgewählt.");
     }
+  }
+}
+
+// ---------- Vorschaubilder: erste Seite mit Stempel ----------
+// Gerendert wird nur, was sichtbar ist, eines nach dem anderen und erst kurz nach der letzten Änderung.
+const VB_BREITE = 46;                       // CSS-Pixel in der Liste (wie .vb-knopf)
+const vb = { beobachter: null, sichtbar: new Set(), knoepfe: new Map(), timer: null, laeuft: false, nochmal: false, gross: null, grossEintrag: null };
+const pixelDichte = () => Math.min(3, window.devicePixelRatio || 1);
+
+// Stempelnummer, die beim Stempeln tatsächlich gesetzt würde (null: kein Stempel)
+function vbNr(d, e) { return wirksam(d, e) && e.seiten !== "keine" ? d.nr : null; }
+function vbSchluessel(d, e) {
+  return JSON.stringify([vbNr(d, e), e.vorsatz, e.schrift, e.fett, e.schriftgroesse, e.farbe, e.position,
+    e.randObenMm, e.randSeiteMm, e.rahmen, e.weissesFeld, e.seiten, e.einseitigOhneNummer, e.einbrennen]);
+}
+function vbFreigeben(d) {
+  if (d.vb) URL.revokeObjectURL(d.vb);
+  d.vb = null; d.vbKey = null;
+}
+async function vbRendern(d, e, breitePx) {
+  const nr = vbNr(d, e);
+  const schrift = nr ? await ladeDatei(schriftPfad(e)) : null;
+  return vorschauPng(mupdf, await liesBytes(d.quelle), nr, e, schrift, breitePx);
+}
+
+function vbZelle(d, e) {
+  const td = zelle(null, "vb");
+  const k = document.createElement("button");
+  k.type = "button"; k.className = "vb-knopf";
+  k.setAttribute("aria-label", "Vorschau vergrößern: " + d.name);
+  k.disabled = !!d.fehler;
+  const img = document.createElement("img"); img.alt = "";
+  k.appendChild(img);
+  vbBildSetzen(k, d, e);
+  k.addEventListener("click", () => grossZeigen(d));
+  td.appendChild(k);
+  return td;
+}
+function vbBildSetzen(k, d, e) {
+  const img = k.firstChild;
+  if (d.vb) { if (img.getAttribute("src") !== d.vb) img.src = d.vb; } else img.removeAttribute("src");
+  k.classList.toggle("leer", !d.vb);
+  k.classList.toggle("veraltet", !!d.vb && d.vbKey !== vbSchluessel(d, e));
+}
+
+function vbBeobachten() {
+  if (vb.beobachter) vb.beobachter.disconnect();
+  vb.sichtbar.clear();
+  vb.knoepfe.clear();
+  const knoepfe = [...document.querySelectorAll("#zeilen .vb-knopf")];
+  knoepfe.forEach((k, i) => { const d = zustand.eintraege[i]; if (d) vb.knoepfe.set(d, k); });
+  if (!("IntersectionObserver" in window)) {
+    for (const d of vb.knoepfe.keys()) vb.sichtbar.add(d);
+    vbPlanen();
+    return;
+  }
+  // ohne eigenes root: Zeilen, die im Tabellen-Rollbereich verdeckt sind, gelten als nicht sichtbar
+  vb.beobachter = new IntersectionObserver(eintraege => {
+    for (const x of eintraege) {
+      const d = zustand.eintraege[knoepfe.indexOf(x.target)];
+      if (!d) continue;
+      if (x.isIntersecting) vb.sichtbar.add(d); else vb.sichtbar.delete(d);
+    }
+    vbPlanen();
+  }, { rootMargin: "100px 0px" });
+  knoepfe.forEach(k => vb.beobachter.observe(k));
+}
+
+function vbPlanen(ms = 250) {
+  clearTimeout(vb.timer);
+  vb.timer = setTimeout(vbAbarbeiten, ms);
+}
+
+async function vbAbarbeiten() {
+  if (vb.laeuft) { vb.nochmal = true; return; }
+  vb.laeuft = true;
+  try {
+    await ladeMupdf();
+    for (;;) {
+      if (zustand.laeuft) break;            // beim Stempeln hat das Stempeln Vorrang
+      const e = formularLesen();
+      const d = zustand.eintraege.find(x => vb.sichtbar.has(x) && !x.fehler && x.vbKey !== vbSchluessel(x, e));
+      if (!d) break;
+      const key = vbSchluessel(d, e);
+      let url = null;
+      try {
+        const r = await vbRendern(d, e, Math.round(VB_BREITE * pixelDichte()));
+        url = URL.createObjectURL(new Blob([r.png], { type: "image/png" }));
+      } catch (_) { /* ohne Bild weiter */ }
+      if (!zustand.eintraege.includes(d)) { if (url) URL.revokeObjectURL(url); continue; }   // Liste inzwischen ersetzt
+      vbFreigeben(d);
+      d.vb = url; d.vbKey = key;
+      const k = vb.knoepfe.get(d);
+      if (k && k.isConnected) vbBildSetzen(k, d, formularLesen());
+      await new Promise(r => setTimeout(r, 0));
+    }
+  } catch (_) {
+    // PDF-Engine nicht geladen: keine Vorschau
+  } finally {
+    vb.laeuft = false;
+    if (vb.nochmal) { vb.nochmal = false; vbPlanen(0); }
+  }
+}
+
+function grossFreigeben() {
+  if (vb.gross) URL.revokeObjectURL(vb.gross);
+  vb.gross = null;
+}
+async function grossZeigen(d) {
+  const dlg = $("gross"), img = $("gross-bild"), hinweis = $("gross-hinweis");
+  vb.grossEintrag = d;
+  $("gross-titel").textContent = d.name;
+  grossFreigeben();
+  if (d.vb) img.src = d.vb; else img.removeAttribute("src");
+  hinweis.textContent = "Erstelle Vorschau …";
+  if (!dlg.open) dlg.showModal();
+  const e = formularLesen();
+  try {
+    await ladeMupdf();
+    const breite = Math.round(Math.min(860, window.innerWidth - 64) * pixelDichte());
+    const r = await vbRendern(d, e, breite);
+    if (vb.grossEintrag !== d || !dlg.open) return;
+    vb.gross = URL.createObjectURL(new Blob([r.png], { type: "image/png" }));
+    img.src = vb.gross;
+    hinweis.textContent = !vbNr(d, e)
+      ? (e.seiten === "keine" ? `Seite 1 von ${r.seiten}. Es wird kein Stempel gesetzt.` : `Seite 1 von ${r.seiten}. Diese Datei ist nicht ausgewählt und wird nicht gestempelt.`)
+      : `Seite 1 von ${r.seiten}, so wie sie mit den aktuellen Einstellungen gestempelt wird.`;
+  } catch (err) {
+    if (vb.grossEintrag === d) hinweis.textContent = "Keine Vorschau möglich: " + (err.message || err);
   }
 }
 
@@ -424,6 +556,7 @@ async function liesBytes(quelle) {
 
 async function uebernehmen(liste, modus, ordner, ordnerName) {
   liste.sort((a, b) => a.name.localeCompare(b.name, "de"));
+  for (const d of zustand.eintraege) vbFreigeben(d);
   zustand.eintraege = liste.map(({ name, quelle }) => ({
     name, nr: erkenneNummer(name, zustand.recht), manuell: false, aktiv: true, seiten: null, quelle, fehler: null,
   }));
@@ -1065,6 +1198,11 @@ function init() {
       allesVergessen();
     }
   });
+
+  // Groß-Ansicht der Vorschau
+  $("gross-zu").addEventListener("click", () => $("gross").close());
+  $("gross").addEventListener("click", ev => { if (ev.target === $("gross")) $("gross").close(); });
+  $("gross").addEventListener("close", () => { vb.grossEintrag = null; $("gross-bild").removeAttribute("src"); grossFreigeben(); });
 
   // Dateien
   $("btn-ordner").addEventListener("click", ordnerWaehlen);
