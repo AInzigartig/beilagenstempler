@@ -46,6 +46,52 @@ function inhaltAusDateiname(name, recht) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+// ---------- Gerichtstaugliche Dateinamen ----------
+// Nur Buchstaben A–Z, Ziffern, Unterstrich und Minus; Umlaute ersetzt; Punkt nur vor .pdf; höchstens 60 Zeichen.
+const NAME_MAX = 60;
+const UMLAUTE = { "ä": "ae", "ö": "oe", "ü": "ue", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue", "ß": "ss", "ẞ": "SS" };
+
+function namensTeil(s) {
+  return String(s || "")
+    .replace(/[äöüÄÖÜßẞ]/g, c => UMLAUTE[c])
+    .normalize("NFKD").replace(/[̀-ͯ]/g, "")       // é -> e usw.
+    .replace(/&/g, " und ")
+    .replace(/(\d)\.(?=\d)/g, "$1-")                           // Datum 03.03.2021 -> 03-03-2021
+    .replace(/[\s.]+/g, "_")
+    .replace(/[^A-Za-z0-9_-]+/g, "")
+    .replace(/[_-]{2,}/g, m => (m.includes("-") ? "-" : "_"))
+    .replace(/^[_-]+|[_-]+$/g, "");
+}
+
+// AT: Beilage_A_Kaufvertrag.pdf   DE: 01_Anlage_K1_Kaufvertrag.pdf (laufNr in Sortierreihenfolge, 00 wäre der Schriftsatz)
+function dateinameVereinheitlicht(name, nr, recht, laufNr, stellen = 2) {
+  const nrTeil = namensTeil(String(nr).replace(/\s+/g, ""));
+  const kopf = recht === "de" ? `${String(laufNr).padStart(stellen, "0")}_Anlage_${nrTeil}` : `Beilage_${nrTeil}`;
+  const platz = NAME_MAX - ".pdf".length - kopf.length - 1;
+  let teil = namensTeil(inhaltAusDateiname(name, recht));
+  if (teil.length > platz) {
+    teil = teil.slice(0, Math.max(0, platz));
+    const schnitt = teil.search(/[_-][^_-]*$/);                   // lieber an einer Wortgrenze kürzen
+    if (schnitt > platz * 0.6) teil = teil.slice(0, schnitt);
+    teil = teil.replace(/[_-]+$/, "");
+  }
+  return (teil ? `${kopf}_${teil}` : kopf.slice(0, NAME_MAX - 4)) + ".pdf";
+}
+
+// Gleiche Namen (z.B. doppelte Bezeichnung) eindeutig machen: _2, _3 …
+function namenEindeutig(namen) {
+  const vergeben = new Set();
+  return namen.map(n => {
+    let kandidat = n, i = 2;
+    while (vergeben.has(kandidat.toLowerCase())) {
+      const zusatz = `_${i++}`;
+      kandidat = n.slice(0, -4).slice(0, NAME_MAX - 4 - zusatz.length).replace(/[_-]+$/, "") + zusatz + ".pdf";
+    }
+    vergeben.add(kandidat.toLowerCase());
+    return kandidat;
+  });
+}
+
 // Gespeicherte Liste und Dateien im Ordner zusammenführen.
 //   gespeichert: Map nr -> { nr, inhalt, vorgelegtMit, datei }  (null-Felder = nicht geändert)
 //   dateien:     [{ name, nr }]
@@ -103,5 +149,6 @@ async function erstelleVerzeichnisDocx(JSZipKlasse, vorlageBytes, werte, eintrae
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { VERZEICHNIS_DATEI, GEGNER_DATEI, heuteText, heuteIso, inhaltAusDateiname, verzeichnisListe, erstelleVerzeichnisDocx };
+  module.exports = { VERZEICHNIS_DATEI, GEGNER_DATEI, heuteText, heuteIso, inhaltAusDateiname, namensTeil, dateinameVereinheitlicht,
+                     namenEindeutig, verzeichnisListe, erstelleVerzeichnisDocx };
 }

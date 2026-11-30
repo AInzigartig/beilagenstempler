@@ -338,12 +338,12 @@ const VOREINSTELLUNG = {
   at: {
     recht: "at", vorsatz: "Beilage ./", schrift: "sans", fett: true, schriftgroesse: 22, farbe: "#000000",
     position: "rechts", randObenMm: 18, randSeiteMm: 8, rahmen: true, weissesFeld: false,
-    seiten: "nummeriert", einseitigOhneNummer: true, einbrennen: true, zielordner: "gestempelt",
+    seiten: "nummeriert", einseitigOhneNummer: true, einbrennen: true, dateinamen: false, zielordner: "gestempelt",
   },
   de: {
     recht: "de", vorsatz: "Anlage ", schrift: "sans", fett: true, schriftgroesse: 18, farbe: "#000000",
     position: "rechts", randObenMm: 10, randSeiteMm: 10, rahmen: true, weissesFeld: true,
-    seiten: "alle", einseitigOhneNummer: true, einbrennen: true, zielordner: "gestempelt",
+    seiten: "alle", einseitigOhneNummer: true, einbrennen: true, dateinamen: false, zielordner: "gestempelt",
   },
 };
 

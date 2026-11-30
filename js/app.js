@@ -38,6 +38,7 @@ const BEGRIFFE = {
     bereichBeispiel: "./1 bis ./15",
     bereichFehler: "Bitte einen Bereich wie 1 bis 15 oder A bis K angeben.",
     bereichVon: "1", bereichBis: "15",
+    namenBeispiel: "Beilage_A_Kaufvertrag.pdf",
   },
   de: {
     einzahl: "Anlage", mehrzahl: "Anlagen", verzeichnis: "Anlagenverzeichnis",
@@ -64,6 +65,7 @@ const BEGRIFFE = {
     bereichBeispiel: "B 1 bis B 15",
     bereichFehler: "Bitte einen Bereich wie B 1 bis B 15, 1 bis 15 oder A bis K angeben.",
     bereichVon: "B 1", bereichBis: "B 15",
+    namenBeispiel: "01_Anlage_K1_Kaufvertrag.pdf",
   },
 };
 
@@ -100,7 +102,7 @@ function bereinigen(e, recht) {
   if (!e || typeof e !== "object") return v;
   if (typeof e.vorsatz === "string") v.vorsatz = e.vorsatz.slice(0, 40);
   if (SCHRIFTEN[e.schrift]) v.schrift = e.schrift;
-  for (const k of ["fett", "rahmen", "weissesFeld", "einseitigOhneNummer", "einbrennen"]) if (typeof e[k] === "boolean") v[k] = e[k];
+  for (const k of ["fett", "rahmen", "weissesFeld", "einseitigOhneNummer", "einbrennen", "dateinamen"]) if (typeof e[k] === "boolean") v[k] = e[k];
   if (/^#[0-9a-f]{6}$/i.test(e.farbe || "")) v.farbe = e.farbe;
   if (e.position === "links" || e.position === "rechts") v.position = e.position;
   if (["nummeriert", "alle", "erste", "keine"].includes(e.seiten)) v.seiten = e.seiten;
@@ -179,6 +181,7 @@ function formularSetzen(e) {
   $("f-seiten").value = e.seiten;
   $("f-einseitig").checked = e.einseitigOhneNummer;
   $("f-einbrennen").checked = e.einbrennen;
+  $("f-namen").checked = e.dateinamen;
   $("f-ziel").value = e.zielordner;
   abhaengigeFelder();
 }
@@ -214,6 +217,7 @@ function formularLesen() {
     seiten,
     einseitigOhneNummer: $("f-einseitig").checked,
     einbrennen: seiten === "keine" ? true : $("f-einbrennen").checked,
+    dateinamen: $("f-namen").checked,
     zielordner: $("f-ziel").value.trim(),
   };
 }
@@ -279,6 +283,7 @@ function begriffeSetzen() {
   $("vz-bis").placeholder = b.bereichBis;
   $("erkl-benennung").textContent = b.benennung;
   $("hinweis-erkennung").textContent = b.benennung;
+  $("namen-beispiel").textContent = b.namenBeispiel;
   vzArtTexte();
 }
 
@@ -354,6 +359,7 @@ function tabelleZeichnen() {
   }
 
   const dop = doppelte(e);
+  const namen = zielNamen(e);
   zustand.eintraege.forEach((d, i) => {
     const tr = document.createElement("tr");
     if (!wirksam(d, e)) tr.classList.add("aus");
@@ -386,6 +392,13 @@ function tabelleZeichnen() {
     tdN.appendChild(inp);
 
     const tdD = zelle(d.name, "datei");
+    if (namen.has(d)) {
+      const nn = document.createElement("div");
+      nn.className = "neuer-name";
+      nn.textContent = "→ " + namen.get(d);
+      nn.title = "Name der gestempelten Datei";
+      tdD.appendChild(nn);
+    }
     if (d.fehler) tdD.title = d.fehler;
     tr.append(tdA, vbZelle(d, e), tdN, zelle(d.fehler ? "?" : (d.seiten ?? "…"), "zahl"), stempelZelle(d, e, i), tdD);
     tb.appendChild(tr);
@@ -630,6 +643,18 @@ async function grossZeigen(d) {
   }
 }
 
+// Neue Dateinamen für das Ergebnis (nur mit „Dateinamen vereinheitlichen“): Map Eintrag -> Name
+// Fortlaufende Nummer (DE) in Sortierreihenfolge der ausgewählten Dateien; ohne Bezeichnung bleibt der Name.
+function zielNamen(e) {
+  const namen = new Map();
+  if (!e.dateinamen) return namen;
+  const liste = zustand.eintraege.filter(d => wirksam(d, e) && d.nr);
+  const stellen = liste.length > 99 ? 3 : 2;
+  const roh = liste.map((d, i) => dateinameVereinheitlicht(d.name, d.nr, zustand.recht, i + 1, stellen));
+  namenEindeutig(roh).forEach((n, i) => namen.set(liste[i], n));
+  return namen;
+}
+
 function statusSetzen(text, art, fest) {
   const s = $("status");
   s.textContent = text;
@@ -759,6 +784,7 @@ async function starten() {
     statusSetzen("Bitte einen gültigen Namen für den Unterordner angeben.", "fehler", true); return;
   }
   const auftraege = zustand.eintraege.filter(d => wirksam(d, e));
+  const namen = zielNamen(e);
   if (!auftraege.length) return;
   if (doppelte(e).size) zustand.doppeltBestaetigt = true;
 
@@ -795,11 +821,12 @@ async function starten() {
     await new Promise(r => setTimeout(r, 0));
     try {
       const r = bearbeitePdf(mupdf, await liesBytes(d.quelle), d.nr, e, schriftBytes, e.seiten === "keine" ? 0 : (d.versatzMm || 0));
-      if (zielOrdner) await inOrdnerSchreiben(zielOrdner, d.name, r.bytes);
-      else ergebnisse.push({ name: d.name, bytes: r.bytes });
+      const ziel = namen.get(d) || d.name;
+      if (zielOrdner) await inOrdnerSchreiben(zielOrdner, ziel, r.bytes);
+      else ergebnisse.push({ name: ziel, bytes: r.bytes });
       ok++;
       const was = e.seiten === "keine" ? "eingebrannt" : `${e.vorsatz}${d.nr}` + (d.versatzMm ? ` (${d.versatzMm} mm tiefer)` : "");
-      log(`${was.padEnd(18)} ${String(r.seiten).padStart(3)} S.${r.annots ? `, ${r.annots} Kommentare eingebrannt` : ""}   ${d.name}`);
+      log(`${was.padEnd(18)} ${String(r.seiten).padStart(3)} S.${r.annots ? `, ${r.annots} Kommentare eingebrannt` : ""}   ${d.name}${ziel !== d.name ? ` → ${ziel}` : ""}`);
     } catch (err) {
       fehler++;
       log(`FEHLER  ${d.name}: ${err.message || err}`);

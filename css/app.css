@@ -107,6 +107,8 @@ tbody tr:last-child td { border-bottom: 0; }
 td.zahl, th.zahl { font-variant-numeric: tabular-nums; text-align: right; }
 td.datei { white-space: normal; overflow-wrap: anywhere; min-width: 220px; }
 td.stempel { font-family: var(--font-stempel); font-weight: 700; }
+.neuer-name { margin-top: 3px; font: 600 12px/1.4 var(--font-mono); color: var(--ok); overflow-wrap: anywhere; }
+tr.aus .neuer-name { display: none; }
 tr.aus td { color: var(--off); }
 tr.aus td.stempel { font-weight: 400; }
 tr.doppelt td { background: var(--warn-bg); }
