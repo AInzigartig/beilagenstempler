@@ -10,6 +10,7 @@ Kostenloses Web-Werkzeug zum Stempeln von Beilagen (Österreich, „Beilage ./A�
 - Stempel rechts oder links oben, Schrift (Sans, Serif, Mono; maßgleich zu Arial, Times, Courier), Größe, Farbe, Fett, Rahmen, weißer Hintergrund, Abstände in mm
 - Schriftfarbe mit der Pipette aus einem Bild übernehmen (Datei wählen, hineinziehen oder mit Strg+V einfügen; das Bild bleibt im Browser)
 - Vorschaubild der ersten Seite mit Stempel in der Liste, per Klick groß
+- Bereits gestempelte PDFs erkennen („Beilage ./A“, „./A“, „Anlage K 1“ oben auf Seite 1) und standardmäßig abwählen
 - Warnung, wenn der Stempel vorhandenen Text oder Inhalt überdeckt; Stempel je Datei um einige mm tiefer setzen
 - Seiten: jede Seite mit Seitenzahl (`./A, 1`, `./A, 2`), jede Seite gleich, nur erste Seite, oder nur einbrennen
 - Dateinamen auf Wunsch vereinheitlichen: `Beilage_A_Kaufvertrag.pdf` bzw. `01_Anlage_K1_Kaufvertrag.pdf` (nur Buchstaben, Ziffern, `_` und `-`, höchstens 60 Zeichen)

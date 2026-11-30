@@ -392,6 +392,13 @@ function tabelleZeichnen() {
     tdN.appendChild(inp);
 
     const tdD = zelle(d.name, "datei");
+    if (d.gestempelt) {
+      const c = document.createElement("span");
+      c.className = "chip warn gestempelt";
+      c.textContent = "bereits gestempelt?";
+      c.title = `Oben auf Seite 1 steht schon „${d.gestempelt}“. Zum Stempeln trotzdem ankreuzen.`;
+      tdD.append(" ", c);
+    }
     if (namen.has(d)) {
       const nn = document.createElement("div");
       nn.className = "neuer-name";
@@ -515,7 +522,9 @@ function zaehlerSetzen(e) {
   if (!zustand.eintraege.length) { $("zaehler").textContent = ""; return; }
   const aktiv = zustand.eintraege.filter(d => wirksam(d, e)).length;
   const ueber = zustand.eintraege.filter(d => ueberAktuell(d, e)).length;
-  $("zaehler").textContent = `${zustand.eintraege.length} PDFs, ${aktiv} ausgewählt` + (ueber ? `, ${ueber} mit überdecktem Inhalt` : "");
+  const gest = zustand.eintraege.filter(d => d.gestempelt).length;
+  $("zaehler").textContent = `${zustand.eintraege.length} PDFs, ${aktiv} ausgewählt` +
+    (gest ? `, ${gest} bereits gestempelt?` : "") + (ueber ? `, ${ueber} mit überdecktem Inhalt` : "");
 }
 
 function vbZelle(d, e) {
@@ -706,7 +715,12 @@ async function uebernehmen(liste, modus, ordner, ordnerName) {
     try {
       doc = new mupdf.PDFDocument(await liesBytes(d.quelle));
       if (doc.needsPassword()) { d.fehler = "passwortgeschützt"; d.aktiv = false; }
-      else d.seiten = doc.countPages();
+      else {
+        d.seiten = doc.countPages();
+        // schon gestempelt? Dann standardmäßig abwählen
+        try { d.gestempelt = vorhandenerStempel(doc); } catch (_) { d.gestempelt = null; }
+        if (d.gestempelt) d.aktiv = false;
+      }
     } catch (_) {
       d.fehler = "nicht lesbar"; d.aktiv = false;
     } finally {

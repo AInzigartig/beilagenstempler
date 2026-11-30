@@ -230,6 +230,36 @@ function pruefeUeberdeckung(mupdf, bytes, nr, e, schriftBytes, versatzMm = 0, ma
   }
 }
 
+// ---------- Schon gestempelt? ----------
+// „Beilage ./A“, „./A“ bzw. „./12“, „Anlage K 1“ bzw. „Anlage 3“ im oberen Bereich der ersten Seite
+const STEMPEL_MUSTER = [
+  /Beilage\s*\.\/\s?[A-Z0-9]/,
+  /(?:^|[\s(])\.\/\s?(?:[A-Z]{1,3}|\d{1,4}(?:-\d{1,4})?)(?=$|[\s,.;:)])/,
+  /(?:^|[^A-Za-zÄÖÜäöüß])[Aa]nlage\s+(?:[A-Z]{1,3}\s?\d{1,4}|\d{1,4}|[A-Z]{1,2})(?=$|[\s,.;:)])/,
+];
+
+// Gibt die gefundene Zeile zurück (gekürzt) oder null. anteil: wie viel der Seitenhöhe von oben geprüft wird
+function vorhandenerStempel(doc, anteil = 0.2) {
+  if (!doc.countPages()) return null;
+  const page = doc.loadPage(0);
+  const [, y0, , y1] = page.getBounds();
+  const grenze = y0 + (y1 - y0) * anteil;
+  const zeilen = [];
+  let akt = null;
+  const st = page.toStructuredText();
+  try {
+    st.walk({
+      beginLine(bbox) { akt = { oben: bbox[1], text: "" }; },
+      onChar(c) { if (akt) akt.text += c; },
+      endLine() { if (akt && akt.oben < grenze) zeilen.push(akt.text); akt = null; },
+    });
+  } finally {
+    try { st.destroy(); } catch (_) {}
+  }
+  for (const z of zeilen) if (STEMPEL_MUSTER.some(m => m.test(z))) return z.trim().replace(/\s+/g, " ").slice(0, 40);
+  return null;
+}
+
 // Versatz nach unten (mm) für einzelne Dateien
 function mitVersatz(e, versatzMm) {
   const v = Number(versatzMm) || 0;
@@ -349,5 +379,5 @@ const VOREINSTELLUNG = {
 
 if (typeof module !== "undefined") {
   module.exports = { RECHTSRAUM, trefferNummer, erkenneNummer, vergleiche, SCHRIFTEN, MM, stempelText,
-                     stempelTexteFuerDokument, bearbeitePdf, vorschauPng, pruefeUeberdeckung, VOREINSTELLUNG };
+                     stempelTexteFuerDokument, bearbeitePdf, vorschauPng, pruefeUeberdeckung, vorhandenerStempel, VOREINSTELLUNG };
 }
