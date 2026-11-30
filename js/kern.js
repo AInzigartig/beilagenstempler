@@ -343,7 +343,7 @@ const VOREINSTELLUNG = {
   de: {
     recht: "de", vorsatz: "Anlage ", schrift: "sans", fett: true, schriftgroesse: 18, farbe: "#000000",
     position: "rechts", randObenMm: 10, randSeiteMm: 10, rahmen: true, weissesFeld: true,
-    seiten: "erste", einseitigOhneNummer: true, einbrennen: true, zielordner: "gestempelt",
+    seiten: "alle", einseitigOhneNummer: true, einbrennen: true, zielordner: "gestempelt",
   },
 };
 
