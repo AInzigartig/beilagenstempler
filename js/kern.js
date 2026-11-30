@@ -126,36 +126,114 @@ function eingebetteteSchrift(mupdf, doc, font, texte) {
   }
 }
 
-function stempleSeite(mupdf, doc, page, fontRef, font, text, e, versal) {
+// Lage des Stempels im Seitenraum (oben links, y nach unten), wie ihn stempleSeite zeichnet.
+//   rect: Fläche, die der Stempel bedeckt (Kasten bzw. Text mit Unterlänge)
+function stempelGeometrie(page, font, text, e, versal) {
   const [bx0, by0, bx1, by1] = page.getBounds();
   const w = bx1 - bx0, h = by1 - by0;
   const s = Math.max(1, Math.min(w, h) / A4_KURZ);   // übergroße Seiten (Fotos, A3) proportional
   const fs = e.schriftgroesse * s;
-  const rgb = farbeRgb(e.farbe);
   const breite = textBreite(font, text, fs);
   const rand = e.randSeiteMm * MM * s;
-  const inv = mupdf.Matrix.invert(page.getTransform());   // Seitenraum (oben links, y nach unten) -> PDF-Raum
-  let ops = "Q\nq\n" + inv.map(zahl).join(" ") + " cm\n";
-
+  const oben = by0 + e.randObenMm * MM * s;
   if (!e.rahmen && !e.weissesFeld) {
     // ohne Kasten: Abstände gelten für den Text selbst (Oberkante Großbuchstaben, Textende)
     const x = e.position === "rechts" ? bx1 - rand - breite : bx0 + rand;
-    const grund = by0 + e.randObenMm * MM * s + versal * fs;
-    ops += `BT /FStmp ${zahl(fs)} Tf ${rgb} rg 1 0 0 -1 ${zahl(x)} ${zahl(grund)} Tm ${pdfString(text)} Tj ET\nQ\n`;
-  } else {
-    const padX = 0.22 * fs;
-    const kb = breite + 2 * padX;
-    const kh = 1.72 * fs;
-    const oben = by0 + e.randObenMm * MM * s;
-    const x0 = e.position === "rechts" ? bx1 - rand - kb : bx0 + rand;
-    const grund = oben + 1.06 * fs;
-    ops += `${zahl(x0)} ${zahl(oben)} ${zahl(kb)} ${zahl(kh)} re\n`;
-    if (e.weissesFeld) ops += "1 1 1 rg\n";
-    if (e.rahmen) ops += `${rgb} RG ${zahl(1.0 * s)} w\n`;
-    ops += e.weissesFeld && e.rahmen ? "B\n" : e.weissesFeld ? "f\n" : "S\n";
-    ops += `BT /FStmp ${zahl(fs)} Tf ${rgb} rg 1 0 0 -1 ${zahl(x0 + padX)} ${zahl(grund)} Tm ${pdfString(text)} Tj ET\nQ\n`;
+    const grund = oben + versal * fs;
+    return { s, fs, kasten: false, textX: x, grund, rect: [x, oben, x + breite, grund + 0.22 * fs] };
   }
+  const padX = 0.22 * fs;
+  const kb = breite + 2 * padX;
+  const kh = 1.72 * fs;
+  const x0 = e.position === "rechts" ? bx1 - rand - kb : bx0 + rand;
+  return { s, fs, kasten: true, textX: x0 + padX, grund: oben + 1.06 * fs, rect: [x0, oben, x0 + kb, oben + kh] };
+}
+
+function stempleSeite(mupdf, doc, page, fontRef, font, text, e, versal) {
+  const g = stempelGeometrie(page, font, text, e, versal);
+  const rgb = farbeRgb(e.farbe);
+  const inv = mupdf.Matrix.invert(page.getTransform());   // Seitenraum (oben links, y nach unten) -> PDF-Raum
+  let ops = "Q\nq\n" + inv.map(zahl).join(" ") + " cm\n";
+  if (g.kasten) {
+    const [x0, y0, x1, y1] = g.rect;
+    ops += `${zahl(x0)} ${zahl(y0)} ${zahl(x1 - x0)} ${zahl(y1 - y0)} re\n`;
+    if (e.weissesFeld) ops += "1 1 1 rg\n";
+    if (e.rahmen) ops += `${rgb} RG ${zahl(1.0 * g.s)} w\n`;
+    ops += e.weissesFeld && e.rahmen ? "B\n" : e.weissesFeld ? "f\n" : "S\n";
+  }
+  ops += `BT /FStmp ${zahl(g.fs)} Tf ${rgb} rg 1 0 0 -1 ${zahl(g.textX)} ${zahl(g.grund)} Tm ${pdfString(text)} Tj ET\nQ\n`;
   seiteErgaenzen(doc, page, fontRef, ops);
+}
+
+// ---------- Überdeckung: liegt im Stempelbereich schon Inhalt? ----------
+function schneiden(a, b) {
+  return a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+}
+
+// Anteil dunkler Bildpunkte in einem Bereich der Seite (für Bilder und Grafiken, z.B. Scans mit weißem Rand)
+function dunkelAnteil(mupdf, page, r) {
+  const k = 2;   // 2 Pixel je Punkt genügen
+  const bbox = [Math.floor(r[0] * k), Math.floor(r[1] * k), Math.ceil(r[2] * k), Math.ceil(r[3] * k)];
+  if (bbox[2] <= bbox[0] || bbox[3] <= bbox[1]) return 0;
+  const pix = new mupdf.Pixmap(mupdf.ColorSpace.DeviceGray, bbox, false);
+  try {
+    pix.clear(255);
+    const dev = new mupdf.DrawDevice(mupdf.Matrix.scale(k, k), pix);
+    try { page.run(dev, mupdf.Matrix.identity); dev.close(); } finally { try { dev.destroy(); } catch (_) {} }
+    const px = pix.getPixels();
+    let dunkel = 0;
+    for (let i = 0; i < px.length; i++) if (px[i] < 170) dunkel++;
+    return dunkel / px.length;
+  } finally {
+    try { pix.destroy(); } catch (_) {}
+  }
+}
+
+// Prüft die Seite auf Text, Bilder oder Grafiken im Stempelbereich (mit 1 mm Luft).
+function seiteUeberdeckt(mupdf, page, font, text, e, versal) {
+  const g = stempelGeometrie(page, font, text, e, versal);
+  const luft = 1 * MM * g.s;
+  const r = [g.rect[0] - luft, g.rect[1] - luft, g.rect[2] + luft, g.rect[3] + luft];
+  let text_ = false, grafik = false;
+  const st = page.toStructuredText("preserve-images,vectors");
+  try {
+    st.walk({
+      beginLine(bbox) { if (!text_ && schneiden(bbox, r)) text_ = true; },
+      onImageBlock(bbox) { if (schneiden(bbox, r)) grafik = true; },
+      onVector(bbox) { if (schneiden(bbox, r)) grafik = true; },
+    });
+  } finally {
+    try { st.destroy(); } catch (_) {}
+  }
+  if (text_) return true;
+  // Bilder und Grafiken nur zählen, wenn dort wirklich etwas zu sehen ist (nicht nur weißer Rand)
+  return grafik && dunkelAnteil(mupdf, page, r) > 0.004;
+}
+
+// Erste gestempelte Seite (1-basiert), auf der der Stempel Inhalt überdecken würde, sonst 0.
+// Geprüft werden die ersten maxSeiten gestempelten Seiten.
+function pruefeUeberdeckung(mupdf, bytes, nr, e, schriftBytes, versatzMm = 0, maxSeiten = 3) {
+  const doc = new mupdf.PDFDocument(bytes);
+  try {
+    if (doc.needsPassword()) return 0;
+    const e2 = mitVersatz(e, versatzMm);
+    const texte = stempelTexteFuerDokument(e2, nr, doc.countPages()).slice(0, maxSeiten);
+    if (!texte.length) return 0;
+    const schrift = SCHRIFTEN[e2.schrift] || SCHRIFTEN.sans;
+    const font = new mupdf.Font((e2.fett ? schrift.fett : schrift.normal).replace(/\.ttf$/, ""), schriftBytes);
+    for (let i = 0; i < texte.length; i++) {
+      if (seiteUeberdeckt(mupdf, doc.loadPage(i), font, texte[i], e2, schrift.versal)) return i + 1;
+    }
+    return 0;
+  } finally {
+    try { doc.destroy(); } catch (_) {}
+  }
+}
+
+// Versatz nach unten (mm) für einzelne Dateien
+function mitVersatz(e, versatzMm) {
+  const v = Number(versatzMm) || 0;
+  return v ? { ...e, randObenMm: e.randObenMm + v } : e;
 }
 
 function seiteErgaenzen(doc, page, fontRef, ops) {
@@ -187,7 +265,9 @@ function seiteErgaenzen(doc, page, fontRef, ops) {
 }
 
 // bytes: PDF als Uint8Array, nr: Bezeichnung, e: Einstellungen, schriftBytes: TTF als Uint8Array
-function bearbeitePdf(mupdf, bytes, nr, e, schriftBytes) {
+// versatzMm (optional): Stempel dieser Datei um so viele mm tiefer setzen
+function bearbeitePdf(mupdf, bytes, nr, e, schriftBytes, versatzMm = 0) {
+  e = mitVersatz(e, versatzMm);
   const doc = new mupdf.PDFDocument(bytes);
   try {
     if (doc.needsPassword()) throw new Error("PDF ist passwortgeschützt – bitte zuerst entsperren");
@@ -228,7 +308,8 @@ function bearbeitePdf(mupdf, bytes, nr, e, schriftBytes) {
 // Vorschau: erste Seite genau so gestempelt wie in bearbeitePdf (gleicher Stempelcode), als PNG.
 // Bearbeitet wird eine Kopie im Speicher; nichts wird gespeichert, das Original bleibt unberührt.
 // breitePx: Breite des Bildes in Pixeln
-function vorschauPng(mupdf, bytes, nr, e, schriftBytes, breitePx) {
+function vorschauPng(mupdf, bytes, nr, e, schriftBytes, breitePx, versatzMm = 0) {
+  e = mitVersatz(e, versatzMm);
   const doc = new mupdf.PDFDocument(bytes);
   try {
     if (doc.needsPassword()) throw new Error("PDF ist passwortgeschützt");
@@ -268,5 +349,5 @@ const VOREINSTELLUNG = {
 
 if (typeof module !== "undefined") {
   module.exports = { RECHTSRAUM, trefferNummer, erkenneNummer, vergleiche, SCHRIFTEN, MM, stempelText,
-                     stempelTexteFuerDokument, bearbeitePdf, vorschauPng, VOREINSTELLUNG };
+                     stempelTexteFuerDokument, bearbeitePdf, vorschauPng, pruefeUeberdeckung, VOREINSTELLUNG };
 }

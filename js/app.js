@@ -387,14 +387,14 @@ function tabelleZeichnen() {
 
     const tdD = zelle(d.name, "datei");
     if (d.fehler) tdD.title = d.fehler;
-    tr.append(tdA, vbZelle(d, e), tdN, zelle(d.fehler ? "?" : (d.seiten ?? "…"), "zahl"), zelle(stempelVorschau(d, e), "stempel"), tdD);
+    tr.append(tdA, vbZelle(d, e), tdN, zelle(d.fehler ? "?" : (d.seiten ?? "…"), "zahl"), stempelZelle(d, e, i), tdD);
     tb.appendChild(tr);
   });
   vbBeobachten();
+  zaehlerSetzen(e);
 
   $("hinweis-erkennung").hidden = e.seiten === "keine" || zustand.eintraege.every(d => d.nr || d.fehler);
   const aktiv = zustand.eintraege.filter(d => wirksam(d, e)).length;
-  $("zaehler").textContent = `${zustand.eintraege.length} PDFs, ${aktiv} ausgewählt`;
   if (!zustand.laeuft) {
     knopf.disabled = aktiv === 0;
     if (dop.size && !zustand.doppeltBestaetigt) {
@@ -410,13 +410,13 @@ function tabelleZeichnen() {
 // ---------- Vorschaubilder: erste Seite mit Stempel ----------
 // Gerendert wird nur, was sichtbar ist, eines nach dem anderen und erst kurz nach der letzten Änderung.
 const VB_BREITE = 46;                       // CSS-Pixel in der Liste (wie .vb-knopf)
-const vb = { beobachter: null, sichtbar: new Set(), knoepfe: new Map(), timer: null, laeuft: false, nochmal: false, gross: null, grossEintrag: null };
+const vb = { beobachter: null, sichtbar: new Set(), knoepfe: new Map(), hinweise: new Map(), timer: null, laeuft: false, nochmal: false, gross: null, grossEintrag: null };
 const pixelDichte = () => Math.min(3, window.devicePixelRatio || 1);
 
 // Stempelnummer, die beim Stempeln tatsächlich gesetzt würde (null: kein Stempel)
 function vbNr(d, e) { return wirksam(d, e) && e.seiten !== "keine" ? d.nr : null; }
 function vbSchluessel(d, e) {
-  return JSON.stringify([vbNr(d, e), e.vorsatz, e.schrift, e.fett, e.schriftgroesse, e.farbe, e.position,
+  return JSON.stringify([vbNr(d, e), d.versatzMm || 0, e.vorsatz, e.schrift, e.fett, e.schriftgroesse, e.farbe, e.position,
     e.randObenMm, e.randSeiteMm, e.rahmen, e.weissesFeld, e.seiten, e.einseitigOhneNummer, e.einbrennen]);
 }
 function vbFreigeben(d) {
@@ -426,7 +426,83 @@ function vbFreigeben(d) {
 async function vbRendern(d, e, breitePx) {
   const nr = vbNr(d, e);
   const schrift = nr ? await ladeDatei(schriftPfad(e)) : null;
-  return vorschauPng(mupdf, await liesBytes(d.quelle), nr, e, schrift, breitePx);
+  return vorschauPng(mupdf, await liesBytes(d.quelle), nr, e, schrift, breitePx, d.versatzMm || 0);
+}
+
+// ---------- Überdeckung: Stempel auf vorhandenem Inhalt ----------
+// d.ueber: Seite (1-basiert), auf der der Stempel Inhalt überdeckt, 0 = frei, null = noch nicht geprüft
+function ueberSchluessel(d, e) {
+  const nr = vbNr(d, e);
+  if (!nr || d.fehler) return null;
+  return JSON.stringify([nr, d.versatzMm || 0, e.vorsatz, e.schrift, e.fett, e.schriftgroesse, e.position,
+    e.randObenMm, e.randSeiteMm, e.rahmen, e.weissesFeld, e.seiten, e.einseitigOhneNummer]);
+}
+function ueberAktuell(d, e) {
+  const k = ueberSchluessel(d, e);
+  return k !== null && d.ueberKey === k ? d.ueber : null;
+}
+
+function stempelZelle(d, e, i) {
+  const td = zelle(null, "stempel");
+  td.appendChild(document.createTextNode(stempelVorschau(d, e)));
+  const zh = document.createElement("div");
+  zh.className = "zh";
+  td.appendChild(zh);
+  zhFuellen(zh, d, e, i);
+  return td;
+}
+
+function zhFuellen(zh, d, e, i) {
+  // Fokus behalten, wenn das Prüfergebnis die Bedienelemente neu aufbaut
+  const fokus = zh.contains(document.activeElement) ? document.activeElement.id : null;
+  zhAufbauen(zh, d, e, i);
+  if (fokus && $(fokus)) $(fokus).focus();
+}
+
+function zhAufbauen(zh, d, e, i) {
+  zh.textContent = "";
+  zh.dataset.i = i;
+  const ueber = ueberAktuell(d, e);
+  const versatz = d.versatzMm || 0;
+  if (!vbNr(d, e) || (!ueber && !versatz)) { zh.hidden = true; return; }
+  zh.hidden = false;
+  if (ueber) {
+    const c = document.createElement("span");
+    c.className = "chip warn";
+    c.textContent = "Stempel überdeckt Inhalt";
+    c.title = `auf Seite ${ueber}`;
+    zh.appendChild(c);
+  }
+  const lab = document.createElement("label");
+  lab.className = "versatz";
+  lab.append(document.createTextNode("tiefer "));
+  const inp = document.createElement("input");
+  inp.type = "number"; inp.min = "0"; inp.max = "150"; inp.step = "1"; inp.id = "versatz-" + i;
+  inp.value = String(versatz); inp.disabled = zustand.laeuft;
+  inp.setAttribute("aria-label", "Stempel tiefer setzen in mm: " + d.name);
+  inp.addEventListener("change", () => versatzSetzen(d, inp.value, inp.id));
+  lab.append(inp, document.createTextNode(" mm"));
+  const plus = document.createElement("button");
+  plus.type = "button"; plus.className = "textknopf klein"; plus.id = "tiefer-" + i;
+  plus.textContent = "+5 mm"; plus.disabled = zustand.laeuft;
+  plus.setAttribute("aria-label", "Stempel 5 mm tiefer: " + d.name);
+  plus.addEventListener("click", () => versatzSetzen(d, versatz + 5, plus.id));
+  zh.append(lab, plus);
+}
+
+function versatzSetzen(d, wert, fokusId) {
+  const v = Math.round(Math.min(150, Math.max(0, parseFloat(String(wert).replace(",", ".")) || 0)));
+  d.versatzMm = v;
+  tabelleZeichnen();
+  const f = $(fokusId);
+  if (f) f.focus();
+}
+
+function zaehlerSetzen(e) {
+  if (!zustand.eintraege.length) { $("zaehler").textContent = ""; return; }
+  const aktiv = zustand.eintraege.filter(d => wirksam(d, e)).length;
+  const ueber = zustand.eintraege.filter(d => ueberAktuell(d, e)).length;
+  $("zaehler").textContent = `${zustand.eintraege.length} PDFs, ${aktiv} ausgewählt` + (ueber ? `, ${ueber} mit überdecktem Inhalt` : "");
 }
 
 function vbZelle(d, e) {
@@ -453,8 +529,10 @@ function vbBeobachten() {
   if (vb.beobachter) vb.beobachter.disconnect();
   vb.sichtbar.clear();
   vb.knoepfe.clear();
+  vb.hinweise.clear();
   const knoepfe = [...document.querySelectorAll("#zeilen .vb-knopf")];
   knoepfe.forEach((k, i) => { const d = zustand.eintraege[i]; if (d) vb.knoepfe.set(d, k); });
+  document.querySelectorAll("#zeilen .zh").forEach((zh, i) => { const d = zustand.eintraege[i]; if (d) vb.hinweise.set(d, zh); });
   if (!("IntersectionObserver" in window)) {
     for (const d of vb.knoepfe.keys()) vb.sichtbar.add(d);
     vbPlanen();
@@ -486,7 +564,23 @@ async function vbAbarbeiten() {
       if (zustand.laeuft) break;            // beim Stempeln hat das Stempeln Vorrang
       const e = formularLesen();
       const d = zustand.eintraege.find(x => vb.sichtbar.has(x) && !x.fehler && x.vbKey !== vbSchluessel(x, e));
-      if (!d) break;
+      if (!d) {
+        // danach die Überdeckung für alle Zeilen prüfen (auch nicht sichtbare)
+        const u = zustand.eintraege.find(x => { const k = ueberSchluessel(x, e); return k !== null && x.ueberKey !== k; });
+        if (!u) break;
+        const key = ueberSchluessel(u, e);
+        let seite = 0;
+        try { seite = pruefeUeberdeckung(mupdf, await liesBytes(u.quelle), vbNr(u, e), e, await ladeDatei(schriftPfad(e)), u.versatzMm || 0); }
+        catch (_) { seite = 0; }
+        if (!zustand.eintraege.includes(u)) continue;
+        u.ueber = seite; u.ueberKey = key;
+        const zh = vb.hinweise.get(u);
+        const jetzt = formularLesen();
+        if (zh && zh.isConnected) zhFuellen(zh, u, jetzt, +zh.dataset.i);
+        zaehlerSetzen(jetzt);
+        await new Promise(r => setTimeout(r, 0));
+        continue;
+      }
       const key = vbSchluessel(d, e);
       let url = null;
       try {
@@ -700,11 +794,11 @@ async function starten() {
     statusSetzen(`Bearbeite ${i + 1} von ${auftraege.length}: ${d.name}`);
     await new Promise(r => setTimeout(r, 0));
     try {
-      const r = bearbeitePdf(mupdf, await liesBytes(d.quelle), d.nr, e, schriftBytes);
+      const r = bearbeitePdf(mupdf, await liesBytes(d.quelle), d.nr, e, schriftBytes, e.seiten === "keine" ? 0 : (d.versatzMm || 0));
       if (zielOrdner) await inOrdnerSchreiben(zielOrdner, d.name, r.bytes);
       else ergebnisse.push({ name: d.name, bytes: r.bytes });
       ok++;
-      const was = e.seiten === "keine" ? "eingebrannt" : `${e.vorsatz}${d.nr}`;
+      const was = e.seiten === "keine" ? "eingebrannt" : `${e.vorsatz}${d.nr}` + (d.versatzMm ? ` (${d.versatzMm} mm tiefer)` : "");
       log(`${was.padEnd(18)} ${String(r.seiten).padStart(3)} S.${r.annots ? `, ${r.annots} Kommentare eingebrannt` : ""}   ${d.name}`);
     } catch (err) {
       fehler++;

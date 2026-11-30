@@ -223,6 +223,12 @@ details.protokoll pre { font: 12px/1.5 var(--font-mono); background: var(--bg); 
 .chip { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; border-radius: 4px; padding: 1px 6px; white-space: nowrap; }
 .chip.neu { background: var(--accent-soft); color: var(--ink); }
 .chip.fern { border: 1px solid var(--line); color: var(--muted); }
+.chip.warn { background: var(--warn-bg); color: var(--warn); }
+/* Hinweise unter dem Stempeltext einer Zeile (Überdeckung, Versatz) */
+.zh { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 4px; font: 400 13px/1.4 var(--font-ui); color: var(--muted); }
+.zh .versatz { display: inline-flex; align-items: center; gap: 4px; }
+.zh .versatz input { width: 52px; font: 600 13px var(--font-mono); padding: 2px 5px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); color: var(--ink); }
+.textknopf.klein { font-size: 13px; }
 .weg { background: none; border: 0; color: var(--muted); font-size: 16px; line-height: 1; padding: 2px 6px; border-radius: 4px; margin-left: 2px; }
 .weg:hover { color: var(--warn); background: var(--warn-bg); }
 .karte.vz-gegner .nur-eigen { display: none !important; }
