@@ -54,28 +54,37 @@ const UMLAUTE = { "ä": "ae", "ö": "oe", "ü": "ue", "Ä": "Ae", "Ö": "Oe", "�
 function namensTeil(s) {
   return String(s || "")
     .replace(/[äöüÄÖÜßẞ]/g, c => UMLAUTE[c])
-    .normalize("NFKD").replace(/[̀-ͯ]/g, "")       // é -> e usw.
+    .normalize("NFKD").replace(/[\u0300-\u036f]/g, "")       // é -> e usw.
     .replace(/&/g, " und ")
-    .replace(/(\d)\.(?=\d)/g, "$1-")                           // Datum 03.03.2021 -> 03-03-2021
     .replace(/[\s.]+/g, "_")
     .replace(/[^A-Za-z0-9_-]+/g, "")
     .replace(/[_-]{2,}/g, m => (m.includes("-") ? "-" : "_"))
     .replace(/^[_-]+|[_-]+$/g, "");
 }
 
-// AT: Beilage_A_Kaufvertrag.pdf   DE: 01_Anlage_K1_Kaufvertrag.pdf (laufNr in Sortierreihenfolge, 00 wäre der Schriftsatz)
+// AT: Beilage_A_Kaufvertrag_2021-03-03.pdf   DE: 01_Anlage_K1_Kaufvertrag_2021-03-03.pdf
+// (laufNr in Sortierreihenfolge, 00 wäre der Schriftsatz). Das erste Datum aus dem Inhalt steht ohne „vom“
+// als JJJJ-MM-TT am Ende; weitere Daten bleiben an ihrer Stelle, ebenfalls als JJJJ-MM-TT.
 function dateinameVereinheitlicht(name, nr, recht, laufNr, stellen = 2) {
   const nrTeil = namensTeil(String(nr).replace(/\s+/g, ""));
   const kopf = recht === "de" ? `${String(laufNr).padStart(stellen, "0")}_Anlage_${nrTeil}` : `Beilage_${nrTeil}`;
-  const platz = NAME_MAX - ".pdf".length - kopf.length - 1;
-  let teil = namensTeil(inhaltAusDateiname(name, recht));
+  let datum = "";
+  const inhalt = inhaltAusDateiname(name, recht)
+    .replace(/(?:\bvom\s+)?\b(\d{2})\.(\d{2})\.(\d{4})\b/g, (m, t, mo, j) => {
+      if (datum) return ` ${j}-${mo}-${t} `;
+      datum = `${j}-${mo}-${t}`;
+      return " ";
+    });
+  const ende = datum ? `_${datum}` : "";
+  const platz = NAME_MAX - ".pdf".length - kopf.length - ende.length - 1;
+  let teil = namensTeil(inhalt);
   if (teil.length > platz) {
     teil = teil.slice(0, Math.max(0, platz));
     const schnitt = teil.search(/[_-][^_-]*$/);                   // lieber an einer Wortgrenze kürzen
     if (schnitt > platz * 0.6) teil = teil.slice(0, schnitt);
     teil = teil.replace(/[_-]+$/, "");
   }
-  return (teil ? `${kopf}_${teil}` : kopf.slice(0, NAME_MAX - 4)) + ".pdf";
+  return (teil ? `${kopf}_${teil}${ende}` : `${kopf}${ende}`).slice(0, NAME_MAX - 4) + ".pdf";
 }
 
 // Gleiche Namen (z.B. doppelte Bezeichnung) eindeutig machen: _2, _3 …

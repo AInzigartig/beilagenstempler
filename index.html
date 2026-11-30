@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Beilagenstempler</title>
-<meta name="description" content="Beilagen und Anlagen für Gerichtseingaben kostenlos stempeln (Beilage ./A, Anlage K 1), Kommentare einbrennen und das Beilagenverzeichnis als Word-Datei erstellen. Ihre PDFs werden nur in Ihrem Browser verarbeitet und nirgends hochgeladen.">
+<meta name="description" content="Beilagen und Anlagen für Gerichtseingaben kostenlos stempeln (Beilage ./A, Anlage K 1), Kommentare einbrennen und das Beilagenverzeichnis als Word- oder PDF-Datei erstellen. Ihre PDFs werden nur in Ihrem Browser verarbeitet und nirgends hochgeladen.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/app.css">
 </head>
@@ -18,7 +18,7 @@
       <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="1.5" y="1.5" width="31" height="31" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><text x="17" y="22" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="12" fill="currentColor">./A</text></svg>
       <h1 data-app-name>Beilagenstempler</h1>
     </div>
-    <p class="unterzeile">Beilagen stempeln, Kommentare einbrennen und das <span data-begriff="verzeichnis">Beilagenverzeichnis</span> erstellen. Kostenlos und ohne Anmeldung.</p>
+    <p class="unterzeile">Beilagen stempeln, Kommentare einbrennen und das <span data-begriff="verzeichnis">Beilagenverzeichnis</span> als Word oder PDF erstellen. Kostenlos und ohne Anmeldung.</p>
   </div>
   <ul class="vertrauen" aria-label="Datenschutz">
     <li>Kein Upload</li>
@@ -181,7 +181,7 @@
       <label class="haken"><input type="checkbox" id="f-einseitig" name="einseitigOhneNummer">Einseitige PDFs ohne Seitenzahl</label>
       <hr class="trenn">
       <label class="haken"><input type="checkbox" id="f-einbrennen" name="einbrennen">Markierungen und Kommentare einbrennen, Autor und Titel aus den PDF-Eigenschaften löschen</label>
-      <label class="haken"><input type="checkbox" id="f-namen" name="dateinamen"><span>Dateinamen vereinheitlichen, z.B. „<span id="namen-beispiel">Beilage_A_Kaufvertrag.pdf</span>“</span></label>
+      <label class="haken"><input type="checkbox" id="f-namen" name="dateinamen"><span>Dateinamen vereinheitlichen, z.B. „<span id="namen-beispiel">Beilage_A_Kaufvertrag_2021-03-03.pdf</span>“</span></label>
       <div class="feld">
         <label for="f-ziel">Unterordner für das Ergebnis</label>
         <input type="text" id="f-ziel" name="zielordner">

@@ -38,7 +38,7 @@ const BEGRIFFE = {
     bereichBeispiel: "./1 bis ./15",
     bereichFehler: "Bitte einen Bereich wie 1 bis 15 oder A bis K angeben.",
     bereichVon: "1", bereichBis: "15",
-    namenBeispiel: "Beilage_A_Kaufvertrag.pdf",
+    namenBeispiel: "Beilage_A_Kaufvertrag_2021-03-03.pdf",
   },
   de: {
     einzahl: "Anlage", mehrzahl: "Anlagen", verzeichnis: "Anlagenverzeichnis",
@@ -65,7 +65,7 @@ const BEGRIFFE = {
     bereichBeispiel: "B 1 bis B 15",
     bereichFehler: "Bitte einen Bereich wie B 1 bis B 15, 1 bis 15 oder A bis K angeben.",
     bereichVon: "B 1", bereichBis: "B 15",
-    namenBeispiel: "01_Anlage_K1_Kaufvertrag.pdf",
+    namenBeispiel: "01_Anlage_K1_Kaufvertrag_2021-03-03.pdf",
   },
 };
 

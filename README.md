@@ -1,6 +1,6 @@
 # Beilagenstempler
 
-Kostenloses Web-Werkzeug zum Stempeln von Beilagen (Österreich, „Beilage ./A“) und Anlagen (Deutschland, „Anlage K 1“) für Gerichtseingaben, zum Einbrennen von Markierungen und Kommentaren und zum Erstellen des Beilagen- bzw. Anlagenverzeichnisses als Word-Datei.
+Kostenloses Web-Werkzeug zum Stempeln von Beilagen (Österreich, „Beilage ./A“) und Anlagen (Deutschland, „Anlage K 1“) für Gerichtseingaben, zum Einbrennen von Markierungen und Kommentaren und zum Erstellen des Beilagen- bzw. Anlagenverzeichnisses als Word- oder PDF-Datei.
 
 **Die PDFs verlassen nie das Gerät.** Alles läuft im Browser der Nutzerin bzw. des Nutzers. Es gibt keinen Server-Code, keine Datenbank, keine Cookies, kein Tracking und keine Inhalte von fremden Servern. Die Seite ist eine Sammlung statischer Dateien.
 
@@ -13,7 +13,7 @@ Kostenloses Web-Werkzeug zum Stempeln von Beilagen (Österreich, „Beilage ./A�
 - Bereits gestempelte PDFs erkennen („Beilage ./A“, „./A“, „Anlage K 1“ oben auf Seite 1) und standardmäßig abwählen
 - Warnung, wenn der Stempel vorhandenen Text oder Inhalt überdeckt; Stempel je Datei um einige mm tiefer setzen
 - Seiten: jede Seite mit Seitenzahl (`./A, 1`, `./A, 2`), jede Seite gleich, nur erste Seite, oder nur einbrennen
-- Dateinamen auf Wunsch vereinheitlichen: `Beilage_A_Kaufvertrag.pdf` bzw. `01_Anlage_K1_Kaufvertrag.pdf` (nur Buchstaben, Ziffern, `_` und `-`, höchstens 60 Zeichen)
+- Dateinamen auf Wunsch vereinheitlichen: `Beilage_A_Kaufvertrag_2021-03-03.pdf` bzw. `01_Anlage_K1_Kaufvertrag_2021-03-03.pdf`, Datum aus dem Dateinamen als JJJJ-MM-TT am Ende (nur Buchstaben, Ziffern, `_` und `-`, höchstens 60 Zeichen)
 - Kommentare und Formularfelder einbrennen, Autor und Titel aus den PDF-Eigenschaften löschen
 - Ordner wählen (Edge, Chrome): Ergebnis direkt im Unterordner; sonst ZIP-Download
 - Beilagen-/Anlagenverzeichnis als .docx oder PDF (gleiches Layout), fortschreibbar über eine Listendatei (`Beilagenverzeichnis.json`)
