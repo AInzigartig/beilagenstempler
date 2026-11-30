@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Beilagenstempler</title>
-<meta name="description" content="Beilagen und Anlagen für Gerichtseingaben kostenlos stempeln (Beilage ./A, Anlage K 1), Kommentare einbrennen und das Beilagenverzeichnis als Word-Datei erstellen. Ihre PDFs werden nur in Ihrem Browser verarbeitet und nirgends hochgeladen.">
+<meta name="description" content="Beilagen und Anlagen für Gerichtseingaben kostenlos stempeln (Beilage ./A, Anlage K 1), Kommentare einbrennen und das Beilagenverzeichnis als Word- oder PDF-Datei erstellen. Ihre PDFs werden nur in Ihrem Browser verarbeitet und nirgends hochgeladen.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/app.css">
 </head>
@@ -18,7 +18,7 @@
       <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="1.5" y="1.5" width="31" height="31" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><text x="17" y="22" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="12" fill="currentColor">./A</text></svg>
       <h1 data-app-name>Beilagenstempler</h1>
     </div>
-    <p class="unterzeile">Beilagen stempeln, Kommentare einbrennen und das <span data-begriff="verzeichnis">Beilagenverzeichnis</span> erstellen. Kostenlos und ohne Anmeldung.</p>
+    <p class="unterzeile">Beilagen stempeln, Kommentare einbrennen und das <span data-begriff="verzeichnis">Beilagenverzeichnis</span> als Word oder PDF erstellen. Kostenlos und ohne Anmeldung.</p>
   </div>
   <ul class="vertrauen" aria-label="Datenschutz">
     <li>Kein Upload</li>
@@ -47,7 +47,7 @@
       <div class="schritt"><span class="nr">3</span><h2 id="h-liste">Prüfen und stempeln</h2><span class="rechts" id="zaehler"></span></div>
       <div class="tabelle-wrap tabelle-hoehe">
         <table>
-          <thead><tr><th>Aktiv</th><th>Bezeichnung</th><th class="zahl">Seiten</th><th>Stempel</th><th>Datei</th></tr></thead>
+          <thead><tr><th>Aktiv</th><th>Vorschau</th><th>Bezeichnung</th><th class="zahl">Seiten</th><th>Stempel</th><th>Datei</th></tr></thead>
           <tbody id="zeilen"></tbody>
         </table>
       </div>
@@ -97,6 +97,7 @@
           <button type="button" class="textknopf" id="vz-leeren">Liste leeren</button>
           <input type="file" id="vz-in" accept=".json,application/json" hidden>
           <button type="button" class="primaer" id="vz-start" disabled>Word-Verzeichnis erstellen</button>
+          <button type="button" class="zweit" id="vz-pdf" disabled>als PDF</button>
         </div>
       </div>
     </section>
@@ -136,6 +137,23 @@
           <input type="color" id="f-farbe" name="farbe" class="farbe">
         </div>
       </div>
+      <div class="pipette">
+        <button type="button" class="textknopf" id="pip-oeffnen" aria-expanded="false" aria-controls="pip-panel">Farbe aus Bild übernehmen (Pipette)</button>
+        <div class="pip-panel" id="pip-panel" hidden>
+          <div class="pip-flaeche" id="pip-flaeche">
+            <p class="pip-leer" id="pip-leer">Bild hierher ziehen, mit Strg+V einfügen oder <button type="button" class="textknopf" id="pip-waehlen">Bild wählen</button>. Das Bild bleibt auf Ihrem Gerät.</p>
+            <canvas id="pip-bild" tabindex="0" aria-label="Bild für die Pipette. Mit den Pfeiltasten zielen, mit Eingabe übernehmen." hidden></canvas>
+            <canvas class="pip-lupe" id="pip-lupe" aria-hidden="true" hidden></canvas>
+          </div>
+          <div class="pip-leiste">
+            <span class="pip-muster" id="pip-muster" aria-hidden="true"></span>
+            <code id="pip-wert"></code>
+            <button type="button" class="textknopf" id="pip-anderes" hidden>anderes Bild</button>
+            <button type="button" class="textknopf" id="pip-schliessen">schließen</button>
+          </div>
+          <p class="pip-meldung" id="pip-meldung" role="status"></p>
+        </div>
+      </div>
       <div class="feld">
         <span class="feldtitel">Position</span>
         <div class="segment" role="radiogroup" aria-label="Position">
@@ -163,6 +181,7 @@
       <label class="haken"><input type="checkbox" id="f-einseitig" name="einseitigOhneNummer">Einseitige PDFs ohne Seitenzahl</label>
       <hr class="trenn">
       <label class="haken"><input type="checkbox" id="f-einbrennen" name="einbrennen">Markierungen und Kommentare einbrennen, Autor und Titel aus den PDF-Eigenschaften löschen</label>
+      <label class="haken"><input type="checkbox" id="f-namen" name="dateinamen"><span>Dateinamen vereinheitlichen, z.B. „<span id="namen-beispiel">Beilage_A_Kaufvertrag_2021-03-03.pdf</span>“</span></label>
       <div class="feld">
         <label for="f-ziel">Unterordner für das Ergebnis</label>
         <input type="text" id="f-ziel" name="zielordner">
@@ -170,6 +189,7 @@
       <hr class="trenn">
       <label class="haken merken"><input type="checkbox" id="f-merken">Einstellungen auf diesem Gerät merken</label>
     </form>
+    <input type="file" id="pip-in" accept="image/*" hidden>
   </aside>
 </main>
 
@@ -196,6 +216,14 @@
   </div>
 </section>
 
+<dialog class="gross" id="gross" aria-labelledby="gross-titel">
+  <div class="gross-innen">
+    <div class="gross-kopf"><h2 id="gross-titel"></h2><button type="button" class="textknopf" id="gross-zu">schließen</button></div>
+    <img id="gross-bild" alt="Vorschau der ersten Seite mit Stempel">
+    <p class="hinweis" id="gross-hinweis" role="status"></p>
+  </div>
+</dialog>
+
 <footer>
   <p>Ohne Gewähr: Bitte prüfen Sie das Ergebnis vor dem Einbringen. Ordner direkt speichern funktioniert in Edge und Chrome, andere Browser liefern eine ZIP-Datei.</p>
   <nav aria-label="Rechtliches">
@@ -211,5 +239,6 @@
 <script src="js/kern.js"></script>
 <script src="js/verzeichnis.js"></script>
 <script src="js/app.js"></script>
+<script src="js/pipette.js"></script>
 </body>
 </html>

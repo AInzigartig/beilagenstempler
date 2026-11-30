@@ -1,6 +1,10 @@
 # Beilagenstempler
 
-Kostenloses Web-Werkzeug zum Stempeln von Beilagen (Österreich, „Beilage ./A“) und Anlagen (Deutschland, „Anlage K 1“) für Gerichtseingaben, zum Einbrennen von Markierungen und Kommentaren und zum Erstellen des Beilagen- bzw. Anlagenverzeichnisses als Word-Datei.
+Kostenloses Web-Werkzeug zum Stempeln von Beilagen (Österreich, „Beilage ./A“) und Anlagen (Deutschland, „Anlage K 1“) für Gerichtseingaben, zum Einbrennen von Markierungen und Kommentaren und zum Erstellen des Beilagen- bzw. Anlagenverzeichnisses als Word- oder PDF-Datei.
+
+| Hell | Dunkel |
+|---|---|
+| ![Beilagenstempler, helle Ansicht](docs/screenshots/hell.png) | ![Beilagenstempler, dunkle Ansicht](docs/screenshots/dunkel.png) |
 
 **Die PDFs verlassen nie das Gerät.** Alles läuft im Browser der Nutzerin bzw. des Nutzers. Es gibt keinen Server-Code, keine Datenbank, keine Cookies, kein Tracking und keine Inhalte von fremden Servern. Die Seite ist eine Sammlung statischer Dateien.
 
@@ -8,10 +12,15 @@ Kostenloses Web-Werkzeug zum Stempeln von Beilagen (Österreich, „Beilage ./A�
 
 - Bezeichnung aus dem Dateinamen erkennen (`A Kaufvertrag.pdf`, `BU_2021-03-03 Mail.pdf`, `K1 Gutachten.pdf`, `Anlage B3 Schreiben.pdf`)
 - Stempel rechts oder links oben, Schrift (Sans, Serif, Mono; maßgleich zu Arial, Times, Courier), Größe, Farbe, Fett, Rahmen, weißer Hintergrund, Abstände in mm
+- Schriftfarbe mit der Pipette aus einem Bild übernehmen (Datei wählen, hineinziehen oder mit Strg+V einfügen; das Bild bleibt im Browser)
+- Vorschaubild der ersten Seite mit Stempel in der Liste, per Klick groß
+- Bereits gestempelte PDFs erkennen („Beilage ./A“, „./A“, „Anlage K 1“ oben auf Seite 1, auch als Kommentar; Stamp-Kommentare überall auf der Seite) und beim Stempeln standardmäßig abwählen
+- Warnung, wenn der Stempel vorhandenen Text oder Inhalt überdeckt; Stempel je Datei um einige mm tiefer setzen
 - Seiten: jede Seite mit Seitenzahl (`./A, 1`, `./A, 2`), jede Seite gleich, nur erste Seite, oder nur einbrennen
+- Dateinamen auf Wunsch vereinheitlichen: `Beilage_A_Kaufvertrag_2021-03-03.pdf` bzw. `01_Anlage_K1_Kaufvertrag_2021-03-03.pdf`, Datum aus dem Dateinamen als JJJJ-MM-TT am Ende (nur Buchstaben, Ziffern, `_` und `-`, höchstens 60 Zeichen)
 - Kommentare und Formularfelder einbrennen, Autor und Titel aus den PDF-Eigenschaften löschen
 - Ordner wählen (Edge, Chrome): Ergebnis direkt im Unterordner; sonst ZIP-Download
-- Beilagen-/Anlagenverzeichnis als .docx, fortschreibbar über eine Listendatei (`Beilagenverzeichnis.json`)
+- Beilagen-/Anlagenverzeichnis als .docx oder PDF (gleiches Layout), fortschreibbar über eine Listendatei (`Beilagenverzeichnis.json`)
 - internes Verzeichnis der Beilagen der Gegenseite (ohne PDFs)
 - Einstellungen nur auf Wunsch im Browser merken (localStorage)
 
@@ -24,13 +33,15 @@ Kostenloses Web-Werkzeug zum Stempeln von Beilagen (Österreich, „Beilage ./A�
 | `css/app.css` | Gestaltung |
 | `js/konfig.js` | **Name und Quellcode-Adresse, hier anpassen** |
 | `js/kern.js` | Erkennen und Stempeln (MuPDF) |
-| `js/verzeichnis.js` | Verzeichnis und Word-Export |
+| `js/verzeichnis.js` | Verzeichnis, Dateinamen, Word- und PDF-Export |
 | `js/app.js` | Oberfläche |
+| `js/pipette.js` | Schriftfarbe aus einem Bild (Pipette) |
 | `vendor/mupdf/` | PDF-Engine MuPDF 1.28 (WebAssembly, AGPL) |
 | `vendor/jszip/` | JSZip 3.10.1 (MIT) |
 | `fonts/` | Liberation Fonts 2.1.5 (SIL OFL) |
 | `vorlagen/` | Word-Vorlagen für die Verzeichnisse |
 | `werkzeuge/` | Python-Skripte, die Vorlagen und Textseiten erzeugen (nicht für den Server nötig) |
+| `docs/screenshots/` | Bildschirmfotos hell und dunkel für dieses README (nicht für den Server nötig) |
 | `.htaccess` | Server-Einstellungen (Dateitypen, Sicherheitsregeln, Komprimierung) |
 
 ## Online stellen
@@ -38,7 +49,7 @@ Kostenloses Web-Werkzeug zum Stempeln von Beilagen (Österreich, „Beilage ./A�
 1. **Webhosting mit Apache** und eigener Domain bei einem Anbieter mit Servern in der EU buchen (z.B. World4You, easyname, netcup, Hetzner Webhosting). Ein einfaches Paket genügt, PHP und Datenbank werden nicht gebraucht.
 2. **`js/konfig.js`** öffnen und Namen sowie Quellcode-Adresse eintragen.
 3. **`impressum.html` und `datenschutz.html`**: alle gelb markierten Platzhalter in eckigen Klammern ersetzen (Name, Anschrift, E-Mail, Hoster, Speicherdauer der Server-Protokolle). Am einfachsten in `werkzeuge/textseiten_erzeugen.py` ändern und das Skript ausführen, oder direkt in den HTML-Dateien.
-4. **Hochladen**: alle Dateien und Ordner außer `werkzeuge/` in das Hauptverzeichnis der Domain (meist `htdocs`, `html` oder `public_html`) kopieren, über den Dateimanager des Hosters oder mit FileZilla (SFTP). Wichtig: auch die Datei **`.htaccess`** hochladen. Sie ist auf manchen Computern unsichtbar, weil der Name mit einem Punkt beginnt (in FileZilla: Server, Versteckte Dateien anzeigen erzwingen).
+4. **Hochladen**: alle Dateien und Ordner außer `werkzeuge/` und `docs/` in das Hauptverzeichnis der Domain (meist `htdocs`, `html` oder `public_html`) kopieren, über den Dateimanager des Hosters oder mit FileZilla (SFTP). Wichtig: auch die Datei **`.htaccess`** hochladen. Sie ist auf manchen Computern unsichtbar, weil der Name mit einem Punkt beginnt (in FileZilla: Server, Versteckte Dateien anzeigen erzwingen).
 5. **HTTPS** im Kundenbereich des Hosters einschalten (kostenloses Let’s-Encrypt-Zertifikat). Danach in `.htaccess` die Zeile mit `Strict-Transport-Security` aktivieren.
 6. **Prüfen**: Seite öffnen, mit F12 die Entwicklerwerkzeuge öffnen. Unter „Konsole“ dürfen keine roten Fehler stehen, unter „Netzwerk“ darf nach dem Laden beim Stempeln keine neue Anfrage auftauchen. Unten auf der Seite erscheint „Alles geladen“, sobald alles bereit ist.
 

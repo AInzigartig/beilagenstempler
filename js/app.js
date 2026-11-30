@@ -38,6 +38,7 @@ const BEGRIFFE = {
     bereichBeispiel: "./1 bis ./15",
     bereichFehler: "Bitte einen Bereich wie 1 bis 15 oder A bis K angeben.",
     bereichVon: "1", bereichBis: "15",
+    namenBeispiel: "Beilage_A_Kaufvertrag_2021-03-03.pdf",
   },
   de: {
     einzahl: "Anlage", mehrzahl: "Anlagen", verzeichnis: "Anlagenverzeichnis",
@@ -64,6 +65,7 @@ const BEGRIFFE = {
     bereichBeispiel: "B 1 bis B 15",
     bereichFehler: "Bitte einen Bereich wie B 1 bis B 15, 1 bis 15 oder A bis K angeben.",
     bereichVon: "B 1", bereichBis: "B 15",
+    namenBeispiel: "01_Anlage_K1_Kaufvertrag_2021-03-03.pdf",
   },
 };
 
@@ -100,7 +102,7 @@ function bereinigen(e, recht) {
   if (!e || typeof e !== "object") return v;
   if (typeof e.vorsatz === "string") v.vorsatz = e.vorsatz.slice(0, 40);
   if (SCHRIFTEN[e.schrift]) v.schrift = e.schrift;
-  for (const k of ["fett", "rahmen", "weissesFeld", "einseitigOhneNummer", "einbrennen"]) if (typeof e[k] === "boolean") v[k] = e[k];
+  for (const k of ["fett", "rahmen", "weissesFeld", "einseitigOhneNummer", "einbrennen", "dateinamen"]) if (typeof e[k] === "boolean") v[k] = e[k];
   if (/^#[0-9a-f]{6}$/i.test(e.farbe || "")) v.farbe = e.farbe;
   if (e.position === "links" || e.position === "rechts") v.position = e.position;
   if (["nummeriert", "alle", "erste", "keine"].includes(e.seiten)) v.seiten = e.seiten;
@@ -179,6 +181,7 @@ function formularSetzen(e) {
   $("f-seiten").value = e.seiten;
   $("f-einseitig").checked = e.einseitigOhneNummer;
   $("f-einbrennen").checked = e.einbrennen;
+  $("f-namen").checked = e.dateinamen;
   $("f-ziel").value = e.zielordner;
   abhaengigeFelder();
 }
@@ -214,6 +217,7 @@ function formularLesen() {
     seiten,
     einseitigOhneNummer: $("f-einseitig").checked,
     einbrennen: seiten === "keine" ? true : $("f-einbrennen").checked,
+    dateinamen: $("f-namen").checked,
     zielordner: $("f-ziel").value.trim(),
   };
 }
@@ -279,6 +283,7 @@ function begriffeSetzen() {
   $("vz-bis").placeholder = b.bereichBis;
   $("erkl-benennung").textContent = b.benennung;
   $("hinweis-erkennung").textContent = b.benennung;
+  $("namen-beispiel").textContent = b.namenBeispiel;
   vzArtTexte();
 }
 
@@ -300,6 +305,8 @@ function sortiereEintraege() {
 }
 
 function wirksam(d, e) {
+  // bereits gestempelte Dateien sind beim Stempeln abgewählt, beim reinen Einbrennen nicht (bis man selbst wählt)
+  if (d.gestempeltAus && e.seiten !== "keine") return false;
   return d.aktiv && !d.fehler && (e.seiten === "keine" || !!d.nr);
 }
 
@@ -341,7 +348,9 @@ function tabelleZeichnen() {
       tr.className = "beispiel";
       const tdA = zelle(null);
       const m = document.createElement("span"); m.className = "marke"; m.textContent = "Beispiel"; tdA.appendChild(m);
-      tr.append(tdA, zelle(b.nr), zelle(String(b.seiten), "zahl"), zelle(stempelVorschau({ ...b, aktiv: true }, e), "stempel"), zelle(b.name, "datei"));
+      const tdV = zelle(null, "vb");
+      const platz = document.createElement("span"); platz.className = "vb-platz"; tdV.appendChild(platz);
+      tr.append(tdA, tdV, zelle(b.nr),zelle(String(b.seiten), "zahl"), zelle(stempelVorschau({ ...b, aktiv: true }, e), "stempel"), zelle(b.name, "datei"));
       tb.appendChild(tr);
     }
     $("zaehler").textContent = "";
@@ -352,6 +361,7 @@ function tabelleZeichnen() {
   }
 
   const dop = doppelte(e);
+  const namen = zielNamen(e);
   zustand.eintraege.forEach((d, i) => {
     const tr = document.createElement("tr");
     if (!wirksam(d, e)) tr.classList.add("aus");
@@ -365,7 +375,7 @@ function tabelleZeichnen() {
     cb.setAttribute("aria-label", "Bearbeiten: " + d.name);
     cb.addEventListener("change", () => {
       if (cb.checked && !d.nr && formularLesen().seiten !== "keine") { cb.checked = false; $("nr-" + i).focus(); return; }
-      d.aktiv = cb.checked; zustand.doppeltBestaetigt = false; tabelleZeichnen();
+      d.aktiv = cb.checked; d.gestempeltAus = false; zustand.doppeltBestaetigt = false; tabelleZeichnen();
     });
     tdA.appendChild(cb);
 
@@ -384,14 +394,30 @@ function tabelleZeichnen() {
     tdN.appendChild(inp);
 
     const tdD = zelle(d.name, "datei");
+    if (d.gestempelt) {
+      const c = document.createElement("span");
+      c.className = "chip warn gestempelt";
+      c.textContent = "bereits gestempelt?";
+      c.title = `Auf Seite 1 steht schon „${d.gestempelt}“ (oben auf der Seite oder als Stempel-Kommentar). ` +
+        (e.seiten === "keine" ? "Beim reinen Einbrennen bleibt die Datei ausgewählt." : "Zum Stempeln trotzdem ankreuzen.");
+      tdD.append(" ", c);
+    }
+    if (namen.has(d)) {
+      const nn = document.createElement("div");
+      nn.className = "neuer-name";
+      nn.textContent = "→ " + namen.get(d);
+      nn.title = "Name der gestempelten Datei";
+      tdD.appendChild(nn);
+    }
     if (d.fehler) tdD.title = d.fehler;
-    tr.append(tdA, tdN, zelle(d.fehler ? "?" : (d.seiten ?? "…"), "zahl"), zelle(stempelVorschau(d, e), "stempel"), tdD);
+    tr.append(tdA, vbZelle(d, e), tdN, zelle(d.fehler ? "?" : (d.seiten ?? "…"), "zahl"), stempelZelle(d, e, i), tdD);
     tb.appendChild(tr);
   });
+  vbBeobachten();
+  zaehlerSetzen(e);
 
   $("hinweis-erkennung").hidden = e.seiten === "keine" || zustand.eintraege.every(d => d.nr || d.fehler);
   const aktiv = zustand.eintraege.filter(d => wirksam(d, e)).length;
-  $("zaehler").textContent = `${zustand.eintraege.length} PDFs, ${aktiv} ausgewählt`;
   if (!zustand.laeuft) {
     knopf.disabled = aktiv === 0;
     if (dop.size && !zustand.doppeltBestaetigt) {
@@ -402,6 +428,243 @@ function tabelleZeichnen() {
       if (!$("status").dataset.fest) statusSetzen(aktiv ? `Bereit: ${aktiv} PDFs.` : "Keine Datei ausgewählt.");
     }
   }
+}
+
+// ---------- Vorschaubilder: erste Seite mit Stempel ----------
+// Gerendert wird nur, was sichtbar ist, eines nach dem anderen und erst kurz nach der letzten Änderung.
+const VB_BREITE = 46;                       // CSS-Pixel in der Liste (wie .vb-knopf)
+const vb = { beobachter: null, sichtbar: new Set(), knoepfe: new Map(), hinweise: new Map(), timer: null, laeuft: false, nochmal: false, gross: null, grossEintrag: null };
+const pixelDichte = () => Math.min(3, window.devicePixelRatio || 1);
+
+// Stempelnummer, die beim Stempeln tatsächlich gesetzt würde (null: kein Stempel)
+function vbNr(d, e) { return wirksam(d, e) && e.seiten !== "keine" ? d.nr : null; }
+function vbSchluessel(d, e) {
+  return JSON.stringify([vbNr(d, e), d.versatzMm || 0, e.vorsatz, e.schrift, e.fett, e.schriftgroesse, e.farbe, e.position,
+    e.randObenMm, e.randSeiteMm, e.rahmen, e.weissesFeld, e.seiten, e.einseitigOhneNummer, e.einbrennen]);
+}
+function vbFreigeben(d) {
+  if (d.vb) URL.revokeObjectURL(d.vb);
+  d.vb = null; d.vbKey = null;
+}
+async function vbRendern(d, e, breitePx) {
+  const nr = vbNr(d, e);
+  const schrift = nr ? await ladeDatei(schriftPfad(e)) : null;
+  return vorschauPng(mupdf, await liesBytes(d.quelle), nr, e, schrift, breitePx, d.versatzMm || 0);
+}
+
+// ---------- Überdeckung: Stempel auf vorhandenem Inhalt ----------
+// d.ueber: Seite (1-basiert), auf der der Stempel Inhalt überdeckt, 0 = frei, null = noch nicht geprüft
+function ueberSchluessel(d, e) {
+  const nr = vbNr(d, e);
+  if (!nr || d.fehler) return null;
+  return JSON.stringify([nr, d.versatzMm || 0, e.vorsatz, e.schrift, e.fett, e.schriftgroesse, e.position,
+    e.randObenMm, e.randSeiteMm, e.rahmen, e.weissesFeld, e.seiten, e.einseitigOhneNummer]);
+}
+function ueberAktuell(d, e) {
+  const k = ueberSchluessel(d, e);
+  return k !== null && d.ueberKey === k ? d.ueber : null;
+}
+
+function stempelZelle(d, e, i) {
+  const td = zelle(null, "stempel");
+  td.appendChild(document.createTextNode(stempelVorschau(d, e)));
+  const zh = document.createElement("div");
+  zh.className = "zh";
+  td.appendChild(zh);
+  zhFuellen(zh, d, e, i);
+  return td;
+}
+
+function zhFuellen(zh, d, e, i) {
+  // Fokus behalten, wenn das Prüfergebnis die Bedienelemente neu aufbaut
+  const fokus = zh.contains(document.activeElement) ? document.activeElement.id : null;
+  zhAufbauen(zh, d, e, i);
+  if (fokus && $(fokus)) $(fokus).focus();
+}
+
+function zhAufbauen(zh, d, e, i) {
+  zh.textContent = "";
+  zh.dataset.i = i;
+  const ueber = ueberAktuell(d, e);
+  const versatz = d.versatzMm || 0;
+  if (!vbNr(d, e) || (!ueber && !versatz)) { zh.hidden = true; return; }
+  zh.hidden = false;
+  if (ueber) {
+    const c = document.createElement("span");
+    c.className = "chip warn";
+    c.textContent = "Stempel überdeckt Inhalt";
+    c.title = `auf Seite ${ueber}`;
+    zh.appendChild(c);
+  }
+  const lab = document.createElement("label");
+  lab.className = "versatz";
+  lab.append(document.createTextNode("tiefer "));
+  const inp = document.createElement("input");
+  inp.type = "number"; inp.min = "0"; inp.max = "150"; inp.step = "1"; inp.id = "versatz-" + i;
+  inp.value = String(versatz); inp.disabled = zustand.laeuft;
+  inp.setAttribute("aria-label", "Stempel tiefer setzen in mm: " + d.name);
+  inp.addEventListener("change", () => versatzSetzen(d, inp.value, inp.id));
+  lab.append(inp, document.createTextNode(" mm"));
+  const plus = document.createElement("button");
+  plus.type = "button"; plus.className = "textknopf klein"; plus.id = "tiefer-" + i;
+  plus.textContent = "+5 mm"; plus.disabled = zustand.laeuft;
+  plus.setAttribute("aria-label", "Stempel 5 mm tiefer: " + d.name);
+  plus.addEventListener("click", () => versatzSetzen(d, versatz + 5, plus.id));
+  zh.append(lab, plus);
+}
+
+function versatzSetzen(d, wert, fokusId) {
+  const v = Math.round(Math.min(150, Math.max(0, parseFloat(String(wert).replace(",", ".")) || 0)));
+  d.versatzMm = v;
+  tabelleZeichnen();
+  const f = $(fokusId);
+  if (f) f.focus();
+}
+
+function zaehlerSetzen(e) {
+  if (!zustand.eintraege.length) { $("zaehler").textContent = ""; return; }
+  const aktiv = zustand.eintraege.filter(d => wirksam(d, e)).length;
+  const ueber = zustand.eintraege.filter(d => ueberAktuell(d, e)).length;
+  const gest = zustand.eintraege.filter(d => d.gestempelt).length;
+  $("zaehler").textContent = `${zustand.eintraege.length} PDFs, ${aktiv} ausgewählt` +
+    (gest ? `, ${gest} bereits gestempelt?` : "") + (ueber ? `, ${ueber} mit überdecktem Inhalt` : "");
+}
+
+function vbZelle(d, e) {
+  const td = zelle(null, "vb");
+  const k = document.createElement("button");
+  k.type = "button"; k.className = "vb-knopf";
+  k.setAttribute("aria-label", "Vorschau vergrößern: " + d.name);
+  k.disabled = !!d.fehler;
+  const img = document.createElement("img"); img.alt = "";
+  k.appendChild(img);
+  vbBildSetzen(k, d, e);
+  k.addEventListener("click", () => grossZeigen(d));
+  td.appendChild(k);
+  return td;
+}
+function vbBildSetzen(k, d, e) {
+  const img = k.firstChild;
+  if (d.vb) { if (img.getAttribute("src") !== d.vb) img.src = d.vb; } else img.removeAttribute("src");
+  k.classList.toggle("leer", !d.vb);
+  k.classList.toggle("veraltet", !!d.vb && d.vbKey !== vbSchluessel(d, e));
+}
+
+function vbBeobachten() {
+  if (vb.beobachter) vb.beobachter.disconnect();
+  vb.sichtbar.clear();
+  vb.knoepfe.clear();
+  vb.hinweise.clear();
+  const knoepfe = [...document.querySelectorAll("#zeilen .vb-knopf")];
+  knoepfe.forEach((k, i) => { const d = zustand.eintraege[i]; if (d) vb.knoepfe.set(d, k); });
+  document.querySelectorAll("#zeilen .zh").forEach((zh, i) => { const d = zustand.eintraege[i]; if (d) vb.hinweise.set(d, zh); });
+  if (!("IntersectionObserver" in window)) {
+    for (const d of vb.knoepfe.keys()) vb.sichtbar.add(d);
+    vbPlanen();
+    return;
+  }
+  // ohne eigenes root: Zeilen, die im Tabellen-Rollbereich verdeckt sind, gelten als nicht sichtbar
+  vb.beobachter = new IntersectionObserver(eintraege => {
+    for (const x of eintraege) {
+      const d = zustand.eintraege[knoepfe.indexOf(x.target)];
+      if (!d) continue;
+      if (x.isIntersecting) vb.sichtbar.add(d); else vb.sichtbar.delete(d);
+    }
+    vbPlanen();
+  }, { rootMargin: "100px 0px" });
+  knoepfe.forEach(k => vb.beobachter.observe(k));
+}
+
+function vbPlanen(ms = 250) {
+  clearTimeout(vb.timer);
+  vb.timer = setTimeout(vbAbarbeiten, ms);
+}
+
+async function vbAbarbeiten() {
+  if (vb.laeuft) { vb.nochmal = true; return; }
+  vb.laeuft = true;
+  try {
+    await ladeMupdf();
+    for (;;) {
+      if (zustand.laeuft) break;            // beim Stempeln hat das Stempeln Vorrang
+      const e = formularLesen();
+      const d = zustand.eintraege.find(x => vb.sichtbar.has(x) && !x.fehler && x.vbKey !== vbSchluessel(x, e));
+      if (!d) {
+        // danach die Überdeckung für alle Zeilen prüfen (auch nicht sichtbare)
+        const u = zustand.eintraege.find(x => { const k = ueberSchluessel(x, e); return k !== null && x.ueberKey !== k; });
+        if (!u) break;
+        const key = ueberSchluessel(u, e);
+        let seite = 0;
+        try { seite = pruefeUeberdeckung(mupdf, await liesBytes(u.quelle), vbNr(u, e), e, await ladeDatei(schriftPfad(e)), u.versatzMm || 0); }
+        catch (_) { seite = 0; }
+        if (!zustand.eintraege.includes(u)) continue;
+        u.ueber = seite; u.ueberKey = key;
+        const zh = vb.hinweise.get(u);
+        const jetzt = formularLesen();
+        if (zh && zh.isConnected) zhFuellen(zh, u, jetzt, +zh.dataset.i);
+        zaehlerSetzen(jetzt);
+        await new Promise(r => setTimeout(r, 0));
+        continue;
+      }
+      const key = vbSchluessel(d, e);
+      let url = null;
+      try {
+        const r = await vbRendern(d, e, Math.round(VB_BREITE * pixelDichte()));
+        url = URL.createObjectURL(new Blob([r.png], { type: "image/png" }));
+      } catch (_) { /* ohne Bild weiter */ }
+      if (!zustand.eintraege.includes(d)) { if (url) URL.revokeObjectURL(url); continue; }   // Liste inzwischen ersetzt
+      vbFreigeben(d);
+      d.vb = url; d.vbKey = key;
+      const k = vb.knoepfe.get(d);
+      if (k && k.isConnected) vbBildSetzen(k, d, formularLesen());
+      await new Promise(r => setTimeout(r, 0));
+    }
+  } catch (_) {
+    // PDF-Engine nicht geladen: keine Vorschau
+  } finally {
+    vb.laeuft = false;
+    if (vb.nochmal) { vb.nochmal = false; vbPlanen(0); }
+  }
+}
+
+function grossFreigeben() {
+  if (vb.gross) URL.revokeObjectURL(vb.gross);
+  vb.gross = null;
+}
+async function grossZeigen(d) {
+  const dlg = $("gross"), img = $("gross-bild"), hinweis = $("gross-hinweis");
+  vb.grossEintrag = d;
+  $("gross-titel").textContent = d.name;
+  grossFreigeben();
+  if (d.vb) img.src = d.vb; else img.removeAttribute("src");
+  hinweis.textContent = "Erstelle Vorschau …";
+  if (!dlg.open) dlg.showModal();
+  const e = formularLesen();
+  try {
+    await ladeMupdf();
+    const breite = Math.round(Math.min(860, window.innerWidth - 64) * pixelDichte());
+    const r = await vbRendern(d, e, breite);
+    if (vb.grossEintrag !== d || !dlg.open) return;
+    vb.gross = URL.createObjectURL(new Blob([r.png], { type: "image/png" }));
+    img.src = vb.gross;
+    hinweis.textContent = !vbNr(d, e)
+      ? (e.seiten === "keine" ? `Seite 1 von ${r.seiten}. Es wird kein Stempel gesetzt.` : `Seite 1 von ${r.seiten}. Diese Datei ist nicht ausgewählt und wird nicht gestempelt.`)
+      : `Seite 1 von ${r.seiten}, so wie sie mit den aktuellen Einstellungen gestempelt wird.`;
+  } catch (err) {
+    if (vb.grossEintrag === d) hinweis.textContent = "Keine Vorschau möglich: " + (err.message || err);
+  }
+}
+
+// Neue Dateinamen für das Ergebnis (nur mit „Dateinamen vereinheitlichen“): Map Eintrag -> Name
+// Fortlaufende Nummer (DE) in Sortierreihenfolge der ausgewählten Dateien; ohne Bezeichnung bleibt der Name.
+function zielNamen(e) {
+  const namen = new Map();
+  if (!e.dateinamen) return namen;
+  const liste = zustand.eintraege.filter(d => wirksam(d, e) && d.nr);
+  const stellen = liste.length > 99 ? 3 : 2;
+  const roh = liste.map((d, i) => dateinameVereinheitlicht(d.name, d.nr, zustand.recht, i + 1, stellen));
+  namenEindeutig(roh).forEach((n, i) => namen.set(liste[i], n));
+  return namen;
 }
 
 function statusSetzen(text, art, fest) {
@@ -424,6 +687,7 @@ async function liesBytes(quelle) {
 
 async function uebernehmen(liste, modus, ordner, ordnerName) {
   liste.sort((a, b) => a.name.localeCompare(b.name, "de"));
+  for (const d of zustand.eintraege) vbFreigeben(d);
   zustand.eintraege = liste.map(({ name, quelle }) => ({
     name, nr: erkenneNummer(name, zustand.recht), manuell: false, aktiv: true, seiten: null, quelle, fehler: null,
   }));
@@ -454,7 +718,12 @@ async function uebernehmen(liste, modus, ordner, ordnerName) {
     try {
       doc = new mupdf.PDFDocument(await liesBytes(d.quelle));
       if (doc.needsPassword()) { d.fehler = "passwortgeschützt"; d.aktiv = false; }
-      else d.seiten = doc.countPages();
+      else {
+        d.seiten = doc.countPages();
+        // schon gestempelt? Dann beim Stempeln standardmäßig abgewählt (siehe wirksam)
+        try { d.gestempelt = vorhandenerStempel(doc); } catch (_) { d.gestempelt = null; }
+        d.gestempeltAus = !!d.gestempelt;
+      }
     } catch (_) {
       d.fehler = "nicht lesbar"; d.aktiv = false;
     } finally {
@@ -532,6 +801,7 @@ async function starten() {
     statusSetzen("Bitte einen gültigen Namen für den Unterordner angeben.", "fehler", true); return;
   }
   const auftraege = zustand.eintraege.filter(d => wirksam(d, e));
+  const namen = zielNamen(e);
   if (!auftraege.length) return;
   if (doppelte(e).size) zustand.doppeltBestaetigt = true;
 
@@ -567,12 +837,13 @@ async function starten() {
     statusSetzen(`Bearbeite ${i + 1} von ${auftraege.length}: ${d.name}`);
     await new Promise(r => setTimeout(r, 0));
     try {
-      const r = bearbeitePdf(mupdf, await liesBytes(d.quelle), d.nr, e, schriftBytes);
-      if (zielOrdner) await inOrdnerSchreiben(zielOrdner, d.name, r.bytes);
-      else ergebnisse.push({ name: d.name, bytes: r.bytes });
+      const r = bearbeitePdf(mupdf, await liesBytes(d.quelle), d.nr, e, schriftBytes, e.seiten === "keine" ? 0 : (d.versatzMm || 0));
+      const ziel = namen.get(d) || d.name;
+      if (zielOrdner) await inOrdnerSchreiben(zielOrdner, ziel, r.bytes);
+      else ergebnisse.push({ name: ziel, bytes: r.bytes });
       ok++;
-      const was = e.seiten === "keine" ? "eingebrannt" : `${e.vorsatz}${d.nr}`;
-      log(`${was.padEnd(18)} ${String(r.seiten).padStart(3)} S.${r.annots ? `, ${r.annots} Kommentare eingebrannt` : ""}   ${d.name}`);
+      const was = e.seiten === "keine" ? "eingebrannt" : `${e.vorsatz}${d.nr}` + (d.versatzMm ? ` (${d.versatzMm} mm tiefer)` : "");
+      log(`${was.padEnd(18)} ${String(r.seiten).padStart(3)} S.${r.annots ? `, ${r.annots} Kommentare eingebrannt` : ""}   ${d.name}${ziel !== d.name ? ` → ${ziel}` : ""}`);
     } catch (err) {
       fehler++;
       log(`FEHLER  ${d.name}: ${err.message || err}`);
@@ -661,7 +932,7 @@ function beispielZeilen(liste, mitVorgelegt) {
     tb.appendChild(tr);
   }
   $("vz-zaehler").textContent = "";
-  $("vz-start").disabled = true;
+  vzKnoepfe(true);
 }
 
 function gegnerZeichnen() {
@@ -697,7 +968,7 @@ function gegnerZeichnen() {
   const doppelt = Object.keys(z).filter(k => z[k] > 1);
   $("vz-zaehler").textContent = `${zustand.vz.gegner.filter(e => e.nr).length} ${B().mehrzahl}` +
     (doppelt.length ? `, doppelt: ${doppelt.map(d => B().anzeige(d)).join(", ")}` : "");
-  $("vz-start").disabled = !zustand.vz.gegner.some(e => e.nr);
+  vzKnoepfe(!zustand.vz.gegner.some(e => e.nr));
 }
 
 function gegnerZeileNeu() {
@@ -798,7 +1069,7 @@ function vzZeichnen() {
   });
   const neu = zustand.vz.bekannt.size ? liste.filter(e => e.neu && e.imOrdner).length : 0;
   $("vz-zaehler").textContent = `${liste.length} ${B().mehrzahl}` + (neu ? `, ${neu} neu` : "");
-  $("vz-start").disabled = false;
+  vzKnoepfe(false);
 }
 
 function listenKopf() {
@@ -897,43 +1168,52 @@ async function vzAusOrdnerLaden() {
   if (meldungen.length) vzStatus("Aus dem Ordner geladen: " + meldungen.join(", ") + ".", "ok");
 }
 
-async function wordSpeichern(bytes, name, listenName, listenDaten) {
+function vzKnoepfe(gesperrt) {
+  $("vz-start").disabled = gesperrt;
+  $("vz-pdf").disabled = gesperrt;
+}
+
+async function vzDateiSpeichern(bytes, name, typ, listenName, listenDaten) {
   if (zustand.modus === "ordner" && await ordnerSchreibrecht(true)) {
     try { await inOrdnerSchreiben(zustand.ordner, name, bytes); }
-    catch (err) { throw new Error(`${name} lässt sich nicht speichern. Ist die Datei gerade in Word geöffnet? (${err.message || err})`); }
+    catch (err) { throw new Error(`${name} lässt sich nicht speichern. Ist die Datei gerade in einem anderen Programm geöffnet? (${err.message || err})`); }
     await inOrdnerSchreiben(zustand.ordner, listenName, JSON.stringify(listenDaten, null, 2));
     return "im Ordner gespeichert, Liste aktualisiert";
   }
-  herunterladen(bytes, name, DOCX_TYP);
+  herunterladen(bytes, name, typ);
   return "heruntergeladen. Für das nächste Mal: „Liste herunterladen“";
 }
 
-async function vzErstellen() {
+// format: "docx" (Word-Vorlage) oder "pdf" (gleiches Layout, mit MuPDF erzeugt)
+async function vzErstellen(format) {
+  const pdf = format === "pdf";
   const gegner = zustand.vz.art === "gegner";
   const b = B();
   const liste = gegner ? gegnerSortiert().filter(e => e.nr) : vzListe();
   if (!liste.length) return;
-  $("vz-start").disabled = true;
-  vzStatus("Erstelle Word-Datei …");
+  vzKnoepfe(true);
+  vzStatus(pdf ? "Erstelle PDF …" : "Erstelle Word-Datei …");
   try {
     const k = vzKopfLesen();
     const gz = k.gz ? `${b.gzKurz}: ${k.gz}` : "";
     let bytes, name, wo;
     if (gegner) {
       const werte = { GZ: gz, INTERN: k.zeichen ? `${b.intern}: ${k.zeichen}` : "" };
-      bytes = await erstelleVerzeichnisDocx(JSZip, await ladeDatei("vorlagen/gegner.docx"), werte, liste, RECHTSRAUM[zustand.recht].nrVorsatzVerzeichnis);
-      name = `Verzeichnis_Gegenseite_${heuteIso()}.docx`;
-      wo = await wordSpeichern(bytes, name, b.gegnerDatei, gegnerDaten());
+      bytes = pdf ? await verzeichnisPdf("gegner", werte, liste)
+        : await erstelleVerzeichnisDocx(JSZip, await ladeDatei("vorlagen/gegner.docx"), werte, liste, RECHTSRAUM[zustand.recht].nrVorsatzVerzeichnis);
+      name = `Verzeichnis_Gegenseite_${heuteIso()}.${pdf ? "pdf" : "docx"}`;
+      wo = await vzDateiSpeichern(bytes, name, pdf ? "application/pdf" : DOCX_TYP, b.gegnerDatei, gegnerDaten());
     } else {
       const werte = {
         ORT_DATUM: k.ort ? `${k.ort}${b.ortVerbinder}${k.datum}` : k.datum,
         GERICHT: k.gericht, GZ: gz, ZEICHEN: k.zeichen ? `Unser Zeichen: ${k.zeichen}` : "",
         TITEL: b.verzeichnis, UNTERTITEL: k.untertitel,
       };
-      bytes = await erstelleVerzeichnisDocx(JSZip, await ladeDatei("vorlagen/verzeichnis.docx"), werte, liste, RECHTSRAUM[zustand.recht].nrVorsatzVerzeichnis);
-      name = `${b.verzeichnis}_${heuteIso()}.docx`;
+      bytes = pdf ? await verzeichnisPdf("eigen", werte, liste)
+        : await erstelleVerzeichnisDocx(JSZip, await ladeDatei("vorlagen/verzeichnis.docx"), werte, liste, RECHTSRAUM[zustand.recht].nrVorsatzVerzeichnis);
+      name = `${b.verzeichnis}_${heuteIso()}.${pdf ? "pdf" : "docx"}`;
       const daten = vzDatenFuerDatei(true);
-      wo = await wordSpeichern(bytes, name, b.vzDatei, daten);
+      wo = await vzDateiSpeichern(bytes, name, pdf ? "application/pdf" : DOCX_TYP, b.vzDatei, daten);
       zustand.vz.gespeichert = new Map(daten.eintraege.map(({ nr, inhalt, vorgelegtMit, datei }) => [nr, { nr, inhalt, vorgelegtMit, datei }]));
       zustand.vz.bekannt = new Set(zustand.vz.gespeichert.keys());
       vzZeichnen();
@@ -942,8 +1222,14 @@ async function vzErstellen() {
   } catch (err) {
     vzStatus(err.message || String(err), "fehler");
   } finally {
-    $("vz-start").disabled = gegner ? !zustand.vz.gegner.some(e => e.nr) : !vzListe().length;
+    vzKnoepfe(gegner ? !zustand.vz.gegner.some(e => e.nr) : !vzListe().length);
   }
+}
+
+async function verzeichnisPdf(art, werte, liste) {
+  await ladeMupdf();
+  const [normal, fett] = await Promise.all([ladeDatei("fonts/" + SCHRIFTEN.sans.normal), ladeDatei("fonts/" + SCHRIFTEN.sans.fett)]);
+  return erstelleVerzeichnisPdf(mupdf, { normal, fett }, art, werte, liste, RECHTSRAUM[zustand.recht].nrVorsatzVerzeichnis);
 }
 
 // ---------- Rechtsraum wechseln ----------
@@ -1066,6 +1352,11 @@ function init() {
     }
   });
 
+  // Groß-Ansicht der Vorschau
+  $("gross-zu").addEventListener("click", () => $("gross").close());
+  $("gross").addEventListener("click", ev => { if (ev.target === $("gross")) $("gross").close(); });
+  $("gross").addEventListener("close", () => { vb.grossEintrag = null; $("gross-bild").removeAttribute("src"); grossFreigeben(); });
+
   // Dateien
   $("btn-ordner").addEventListener("click", ordnerWaehlen);
   $("btn-dateien").addEventListener("click", () => $("in-dateien").click());
@@ -1098,7 +1389,8 @@ function init() {
   // Verzeichnis
   $("vz-kopf").addEventListener("submit", ev => ev.preventDefault());
   $("vz-kopf").addEventListener("input", ev => { if (ev.target.id === "vz-neu") vzZeichnen(); vzAutoSpeichern(); });
-  $("vz-start").addEventListener("click", vzErstellen);
+  $("vz-start").addEventListener("click", () => vzErstellen("docx"));
+  $("vz-pdf").addEventListener("click", () => vzErstellen("pdf"));
   $("vz-art-eigen").addEventListener("change", () => vzArtSetzen("eigen"));
   $("vz-art-gegner").addEventListener("change", () => vzArtSetzen("gegner"));
   $("vz-plus").addEventListener("click", gegnerZeileNeu);
