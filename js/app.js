@@ -398,7 +398,7 @@ function tabelleZeichnen() {
       const c = document.createElement("span");
       c.className = "chip warn gestempelt";
       c.textContent = "bereits gestempelt?";
-      c.title = `Auf Seite 1 steht schon „${d.gestempelt}“ (oben oder in einem Kommentar). ` +
+      c.title = `Auf Seite 1 steht schon „${d.gestempelt}“ (oben auf der Seite oder als Stempel-Kommentar). ` +
         (e.seiten === "keine" ? "Beim reinen Einbrennen bleibt die Datei ausgewählt." : "Zum Stempeln trotzdem ankreuzen.");
       tdD.append(" ", c);
     }

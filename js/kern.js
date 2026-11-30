@@ -232,7 +232,7 @@ function pruefeUeberdeckung(mupdf, bytes, nr, e, schriftBytes, versatzMm = 0, ma
 
 // ---------- Schon gestempelt? ----------
 // „Beilage ./A“, „./A“ bzw. „./12“, „Anlage K 1“ bzw. „Anlage 3“ im oberen Bereich der ersten Seite
-// oder in einem Kommentar der ersten Seite (FreeText- oder Stamp-Annotation, z.B. aus Acrobat)
+// oder in einem Kommentar der ersten Seite (FreeText usw. im selben oberen Bereich, Stamp-Annotation überall)
 const STEMPEL_MUSTER = [
   /Beilage\s*\.\/\s?[A-Z0-9]/,
   /(?:^|[\s(])\.\/\s?(?:[A-Z]{1,3}|\d{1,4}(?:-\d{1,4})?)(?=$|[\s,.;:)])/,
@@ -257,11 +257,19 @@ function vorhandenerStempel(doc, anteil = 0.2) {
   } finally {
     try { st.destroy(); } catch (_) {}
   }
-  // Kommentare gehören nicht zum Seiteninhalt und fehlen daher im Structured Text: Inhalt jedes Kommentars prüfen
+  // Kommentare gehören nicht zum Seiteninhalt und fehlen daher im Structured Text: ihren Inhalt eigens prüfen.
+  // Gewertet werden Kommentare im selben oberen Bereich, Stamp-Kommentare überall.
+  // getRect() liefert in MuPDF.js schon Seitenkoordinaten wie getBounds() und der Structured Text
+  // (Ursprung oben links, y nach unten, Drehung berücksichtigt), nicht das rohe /Rect des PDF.
   if (page.getAnnotations) {
     for (const a of page.getAnnotations()) {
-      let text = "";
-      try { text = a.getContents() || ""; } catch (_) { continue; }
+      let text = "", oben = Infinity, stamp = false;
+      try {
+        text = a.getContents() || "";
+        stamp = a.getType() === "Stamp";
+        oben = a.getRect()[1];
+      } catch (_) { continue; }
+      if (!stamp && !(oben < grenze)) continue;
       for (const z of text.split(/\r\n?|\n/)) zeilen.push(z);
     }
   }
