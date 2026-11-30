@@ -246,13 +246,36 @@ details.protokoll { margin-top: 14px; }
 details.protokoll summary { cursor: pointer; color: var(--muted); font-size: 13px; }
 details.protokoll pre { font: 12px/1.5 var(--font-mono); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px; max-height: 220px; overflow: auto; margin: 8px 0 0; white-space: pre-wrap; }
 
+/* Panel „Anpassen“: rechts (Desktop) bzw. Bottom-Sheet (Handy), nicht modal */
+.panel { position: fixed; z-index: 40; top: 0; right: 0; bottom: 0; width: min(420px, 100vw); display: flex; flex-direction: column; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -8px 0 24px rgba(0, 0, 0, 0.14); }
+.panel:not([hidden]) { animation: panel-rein 0.2s ease-out; }
+@keyframes panel-rein { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.panel-kopf { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px 12px 20px; border-bottom: 1px solid var(--line); }
+.panel-kopf h2 { font: 700 20px/1.2 var(--font-titel); margin: 0; }
+.panel-inhalt { overflow-y: auto; overscroll-behavior: contain; padding: 16px 20px 24px; display: grid; gap: 16px; align-content: start; }
+.schnellwahl { display: flex; flex-wrap: wrap; gap: 8px; }
+.schnellwahl button { flex: 1 1 auto; font-size: 14px; padding-inline: 12px; }
+.panel .hinweis { margin: 0; }
+.gruppe { border: 0; margin: 0; padding: 16px 0 0; border-top: 1px solid var(--line); display: grid; gap: 12px; min-width: 0; }
+.gruppe legend { float: left; width: 100%; padding: 0; margin: 0 0 4px; font: 600 16px/1.3 var(--font-titel); }
+details.gruppe { display: block; }
+details.gruppe summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font: 600 16px/1.3 var(--font-titel); }
+.erweitert-inhalt { display: grid; gap: 12px; padding-bottom: 4px; }
+.zwei.gleich { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 1100px) {
+  body.panel-offen #inhalt, body.panel-offen footer { margin-right: 420px; margin-left: 16px; max-width: none; }
+}
+@media (max-width: 860px) {
+  .panel { top: auto; left: 0; width: 100%; max-height: 88vh; border-left: 0; border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.2); }
+  @keyframes panel-rein { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+}
+
 /* Einstellungen */
-.einst { position: sticky; top: 16px; }
 .feldgruppe { display: grid; gap: 12px; }
 .feld { display: grid; gap: 4px; min-width: 0; }
 .feld label, .feldtitel { font-size: 13px; color: var(--muted); }
 .feld input[type="text"], .feld input[type="number"], .feld select, .vz-kopf textarea {
-  font: inherit; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); width: 100%; min-width: 0;
+  font: inherit; min-height: 44px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); width: 100%; min-width: 0;
 }
 .zahlen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .zwei { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; }
@@ -275,13 +298,14 @@ details.protokoll pre { font: 12px/1.5 var(--font-mono); background: var(--bg); 
 .pip-meldung.ok { color: var(--ok); font-weight: 600; }
 .pip-meldung.fehler { color: var(--ink); font-weight: 700; }
 .segment { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
-.segment label { text-align: center; padding: 7px 4px; cursor: pointer; font-size: 14px; color: var(--ink); }
+.segment label { display: flex; align-items: center; justify-content: center; text-align: center; min-height: 44px; padding: 4px; cursor: pointer; font-size: 15px; color: var(--ink); }
 .segment input { position: absolute; opacity: 0; pointer-events: none; }
 .segment label:has(input:checked) { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .segment label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
 .segment label:has(input:checked:focus-visible) { outline-color: var(--accent-ink); }   /* sonst gleiche Farbe wie der Hintergrund */
-.haken { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; }
-.haken input { margin-top: 3px; accent-color: var(--accent); }
+.haken { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; min-height: 32px; cursor: pointer; }
+.haken.ende { align-self: end; min-height: 44px; align-items: center; }
+.haken input { margin-top: 3px; width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
 .haken:has(input:disabled) { color: var(--off); }
 .trenn { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
 .merken { font-size: 13px; color: var(--muted); }

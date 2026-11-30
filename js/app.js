@@ -123,6 +123,7 @@ const zustand = {
   ordner: null,         // FileSystemDirectoryHandle
   laeuft: false,
   doppeltBestaetigt: false,
+  meine: null,           // „Meine Einstellungen“: gemerkter Stand beim Öffnen bzw. beim ausdrücklichen Merken
   quelleGewaehlt: false, // Ordner oder Dateien gewählt (auch wenn keine PDF dabei war)
   ansicht: null,         // "leer", "geladen" oder "fertig"
   vz: {
@@ -221,6 +222,7 @@ function ansichtSetzen(fokus) {
   zustand.ansicht = neu;
   $("z-leer").hidden = neu !== "leer";
   $("z-geladen").hidden = neu !== "geladen";
+  if (neu !== "geladen") panelSchliessen(false);
   if ($("z-fertig")) $("z-fertig").hidden = neu !== "fertig";
   if (wechsel && fokus && bereichAusAdresse() === "stempeln") {
     window.scrollTo(0, 0);
@@ -276,6 +278,44 @@ function offlineAnzeigen() {
   el.classList.remove("ist-offline");
   el.hidden = !zustand.allesGeladen;
   $("offline-text").textContent = "Offline bereit";
+}
+
+// ---------- Panel „Anpassen“ (nicht modal: die Liste bleibt bedienbar) ----------
+function panelOffen() { return !$("einst-bereich").hidden; }
+function panelOeffnen() {
+  if (!panelOffen()) {
+    $("einst-bereich").hidden = false;
+    document.body.classList.add("panel-offen");
+    $("btn-anpassen").setAttribute("aria-expanded", "true");
+    schnellwahlSetzen();
+    vorschauZeichnen();
+  }
+  $("h-stempel").focus();
+}
+function panelSchliessen(fokus) {
+  if (!panelOffen()) return;
+  $("einst-bereich").hidden = true;
+  document.body.classList.remove("panel-offen");
+  $("btn-anpassen").setAttribute("aria-expanded", "false");
+  if (fokus && !$("z-geladen").hidden) $("btn-anpassen").focus();
+}
+
+function meineMerken() {
+  zustand.meine = { at: { ...zustand.einst.at }, de: { ...zustand.einst.de } };
+}
+function schnellwahlSetzen() {
+  const da = !!(zustand.meine && zustand.meine[zustand.recht]);
+  $("schnell-meine").disabled = !da;
+  $("schnell-hinweis").textContent = da ? "" : "„Meine Einstellungen“ gibt es, sobald Sie unter „Erweitert“ „Einstellungen auf diesem Gerät merken“ ankreuzen.";
+  $("schnell-hinweis").hidden = da;
+}
+function schnellwahl(recht, quelle) {
+  if (recht !== zustand.recht) rechtSetzen(recht);
+  zustand.einst[recht] = quelle === "meine" && zustand.meine && zustand.meine[recht] ? { ...zustand.meine[recht] } : { ...VOREINSTELLUNG[recht] };
+  formularSetzen(zustand.einst[recht]);
+  for (const d of zustand.eintraege) d.lauf = null;
+  einstellungenSichern(); vorschauZeichnen(); tabelleZeichnen(); schnellwahlSetzen();
+  ansage(quelle === "meine" ? "Meine Einstellungen übernommen." : `Standard für ${recht === "at" ? "Österreich" : "Deutschland"} übernommen.`);
 }
 
 // ---------- Einstellungen ----------
@@ -1530,6 +1570,7 @@ function init() {
     if (g) {
       for (const r of ["at", "de"]) zustand.einst[r] = bereinigen(g[r], r);
       if (g.recht === "at" || g.recht === "de") recht = g.recht;
+      meineMerken();
     }
     const v = lsLesen(S.vz);
     if (v && v.kopf) {
@@ -1562,20 +1603,21 @@ function init() {
   });
   $("f-recht-at").addEventListener("change", () => rechtSetzen("at"));
   $("f-recht-de").addEventListener("change", () => rechtSetzen("de"));
-  $("btn-standard").addEventListener("click", () => {
-    zustand.einst[zustand.recht] = { ...VOREINSTELLUNG[zustand.recht] };
-    formularSetzen(zustand.einst[zustand.recht]);
-    einstellungenSichern(); vorschauZeichnen(); tabelleZeichnen();
-  });
+  $("schnell-at").addEventListener("click", () => schnellwahl("at", "standard"));
+  $("schnell-de").addEventListener("click", () => schnellwahl("de", "standard"));
+  $("schnell-meine").addEventListener("click", () => schnellwahl(zustand.recht, "meine"));
   $("f-merken").addEventListener("change", () => {
     zustand.merken = $("f-merken").checked;
     if (zustand.merken) {
       try { localStorage.setItem(S.merken, "1"); } catch (_) {}
       einstellungenSichern();
       vzKopfMerken();
+      meineMerken();
     } else {
       allesVergessen();
+      zustand.meine = null;
     }
+    schnellwahlSetzen();
   });
 
   // Groß-Ansicht der Vorschau
@@ -1589,9 +1631,10 @@ function init() {
   ansichtSetzen(false);
   $("btn-andere").addEventListener("click", neuBeginnen);
   $("btn-nur-vz").addEventListener("click", () => { location.hash = "#verzeichnis"; });
-  $("btn-anpassen").addEventListener("click", () => {
-    $("einst-bereich").scrollIntoView({ block: "start" });
-    $("f-vorsatz").focus({ preventScroll: true });
+  $("btn-anpassen").addEventListener("click", () => (panelOffen() ? panelSchliessen(true) : panelOeffnen()));
+  $("panel-zu").addEventListener("click", () => panelSchliessen(true));
+  document.addEventListener("keydown", ev => {
+    if (ev.key === "Escape" && panelOffen() && !$("gross").open) { ev.preventDefault(); panelSchliessen(true); }
   });
   $("hk-zu").addEventListener("click", hinweisWeg);
   $("s-recht-at").addEventListener("change", () => rechtSetzen("at"));

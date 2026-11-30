@@ -126,103 +126,12 @@
         <p><span class="feldtitel">Stempel</span> <span id="einst-text"></span></p>
         <button type="button" class="zweit" id="btn-anpassen" aria-controls="einst-bereich" aria-expanded="false">Anpassen</button>
       </div>
-      <div class="raster">
-        <section class="liste-bereich" aria-label="Dateien">
-          <p class="liste-leer" id="liste-leer" hidden>In Ihrer Auswahl war keine PDF-Datei. Wählen Sie unten „Andere Dateien wählen“.</p>
-          <ul class="dateiliste" id="zeilen"></ul>
-          <p class="hinweis" id="hinweis-erkennung"></p>
-          <details class="protokoll" id="protokoll"><summary>Protokoll</summary><pre id="log"></pre></details>
-        </section>
-
-        <aside class="karte einst" id="einst-bereich" aria-labelledby="h-stempel">
-          <div class="schritt"><h2 id="h-stempel">Stempel</h2><button type="button" class="textknopf rechts" id="btn-standard">Standard</button></div>
-
-          <div class="segment" role="radiogroup" aria-label="Rechtsraum">
-            <label><input type="radio" name="recht" id="f-recht-at" value="at">Österreich</label>
-            <label><input type="radio" name="recht" id="f-recht-de" value="de">Deutschland</label>
-          </div>
-
-          <div class="vorschau" aria-hidden="true">
-            <div>
-              <div class="blatt" id="blatt">
-                <div class="zeile"></div><div class="zeile"></div><div class="zeile"></div><div class="zeile"></div>
-                <div class="zeile"></div><div class="zeile"></div><div class="zeile"></div><div class="zeile"></div>
-                <div class="v-stempel" id="v-stempel">Beilage ./A, 1</div>
-              </div>
-              <p class="v-legende" id="v-legende">Vorschau oberer Seitenrand A4</p>
-            </div>
-          </div>
-
-          <form class="feldgruppe" id="einst" autocomplete="off">
-            <div class="feld">
-              <label for="f-vorsatz">Text vor der Bezeichnung</label>
-              <input type="text" id="f-vorsatz" name="vorsatz">
-            </div>
-            <div class="zwei">
-              <div class="feld">
-                <label for="f-schrift">Schrift</label>
-                <select id="f-schrift" name="schrift"></select>
-              </div>
-              <div class="feld">
-                <label for="f-farbe">Farbe</label>
-                <input type="color" id="f-farbe" name="farbe" class="farbe">
-              </div>
-            </div>
-            <div class="pipette">
-              <button type="button" class="textknopf" id="pip-oeffnen" aria-expanded="false" aria-controls="pip-panel">Farbe aus Bild übernehmen (Pipette)</button>
-              <div class="pip-panel" id="pip-panel" hidden>
-                <div class="pip-flaeche" id="pip-flaeche">
-                  <p class="pip-leer" id="pip-leer">Bild hierher ziehen, mit Strg+V einfügen oder <button type="button" class="textknopf" id="pip-waehlen">Bild wählen</button>. Das Bild bleibt auf Ihrem Gerät.</p>
-                  <canvas id="pip-bild" tabindex="0" aria-label="Bild für die Pipette. Mit den Pfeiltasten zielen, mit Eingabe übernehmen." hidden></canvas>
-                  <canvas class="pip-lupe" id="pip-lupe" aria-hidden="true" hidden></canvas>
-                </div>
-                <div class="pip-leiste">
-                  <span class="pip-muster" id="pip-muster" aria-hidden="true"></span>
-                  <code id="pip-wert"></code>
-                  <button type="button" class="textknopf" id="pip-anderes" hidden>anderes Bild</button>
-                  <button type="button" class="textknopf" id="pip-schliessen">schließen</button>
-                </div>
-                <p class="pip-meldung" id="pip-meldung" role="status"></p>
-              </div>
-            </div>
-            <div class="feld">
-              <span class="feldtitel">Position</span>
-              <div class="segment" role="radiogroup" aria-label="Position">
-                <label><input type="radio" name="position" id="f-pos-rechts" value="rechts">rechts oben</label>
-                <label><input type="radio" name="position" id="f-pos-links" value="links">links oben</label>
-              </div>
-            </div>
-            <div class="zahlen">
-              <div class="feld"><label for="f-groesse">Größe pt</label><input type="number" id="f-groesse" name="schriftgroesse" min="6" max="72" step="1"></div>
-              <div class="feld"><label for="f-oben">oben mm</label><input type="number" id="f-oben" name="randObenMm" min="0" max="100" step="1"></div>
-              <div class="feld"><label for="f-seite">seitlich mm</label><input type="number" id="f-seite" name="randSeiteMm" min="0" max="100" step="1"></div>
-            </div>
-            <label class="haken"><input type="checkbox" id="f-fett" name="fett">Fett</label>
-            <label class="haken"><input type="checkbox" id="f-rahmen" name="rahmen">Rahmen</label>
-            <label class="haken"><input type="checkbox" id="f-weiss" name="weissesFeld">Weißer Hintergrund im Kasten</label>
-            <div class="feld">
-              <label for="f-seiten">Seiten</label>
-              <select id="f-seiten" name="seiten">
-                <option value="nummeriert">Jede Seite, mit Seitenzahl</option>
-                <option value="alle">Jede Seite, ohne Seitenzahl</option>
-                <option value="erste">Nur erste Seite</option>
-                <option value="keine">Kein Stempel, nur einbrennen</option>
-              </select>
-            </div>
-            <label class="haken"><input type="checkbox" id="f-einseitig" name="einseitigOhneNummer">Einseitige PDFs ohne Seitenzahl</label>
-            <hr class="trenn">
-            <label class="haken"><input type="checkbox" id="f-einbrennen" name="einbrennen">Markierungen und Kommentare einbrennen, Autor und Titel aus den PDF-Eigenschaften löschen</label>
-            <label class="haken"><input type="checkbox" id="f-namen" name="dateinamen"><span>Dateinamen vereinheitlichen, z.B. „<span id="namen-beispiel">Beilage_A_Kaufvertrag_2021-03-03.pdf</span>“</span></label>
-            <div class="feld">
-              <label for="f-ziel">Unterordner für das Ergebnis</label>
-              <input type="text" id="f-ziel" name="zielordner">
-            </div>
-            <hr class="trenn">
-            <label class="haken merken"><input type="checkbox" id="f-merken">Einstellungen auf diesem Gerät merken</label>
-          </form>
-          <input type="file" id="pip-in" accept="image/*" hidden>
-        </aside>
-      </div>
+      <section class="liste-bereich" aria-label="Dateien">
+        <p class="liste-leer" id="liste-leer" hidden>In Ihrer Auswahl war keine PDF-Datei. Wählen Sie unten „Andere Dateien wählen“.</p>
+        <ul class="dateiliste" id="zeilen"></ul>
+        <p class="hinweis" id="hinweis-erkennung"></p>
+        <details class="protokoll" id="protokoll"><summary>Protokoll</summary><pre id="log"></pre></details>
+      </section>
 
       <div class="aktionsleiste" id="leiste">
         <div class="leiste-status">
@@ -286,6 +195,123 @@
     </div>
   </section>
 </main>
+
+<aside class="panel" id="einst-bereich" aria-labelledby="h-stempel" hidden>
+  <div class="panel-kopf">
+    <h2 id="h-stempel" tabindex="-1">Stempel anpassen</h2>
+    <button type="button" class="primaer" id="panel-zu">Fertig</button>
+  </div>
+  <div class="panel-inhalt">
+    <div class="schnellwahl" role="group" aria-label="Schnellwahl">
+      <button type="button" class="zweit" id="schnell-at">Österreich Standard</button>
+      <button type="button" class="zweit" id="schnell-de">Deutschland Standard</button>
+      <button type="button" class="zweit" id="schnell-meine">Meine Einstellungen</button>
+    </div>
+    <p class="hinweis" id="schnell-hinweis"></p>
+
+    <div class="feld">
+      <span class="feldtitel" id="recht-titel-panel">Rechtsraum</span>
+      <div class="segment" role="radiogroup" aria-labelledby="recht-titel-panel">
+        <label><input type="radio" name="recht" id="f-recht-at" value="at">Österreich</label>
+        <label><input type="radio" name="recht" id="f-recht-de" value="de">Deutschland</label>
+      </div>
+    </div>
+
+    <div class="vorschau" aria-hidden="true">
+      <div>
+        <div class="blatt" id="blatt">
+          <div class="zeile"></div><div class="zeile"></div><div class="zeile"></div><div class="zeile"></div>
+          <div class="zeile"></div><div class="zeile"></div><div class="zeile"></div><div class="zeile"></div>
+          <div class="v-stempel" id="v-stempel">Beilage ./A, 1</div>
+        </div>
+        <p class="v-legende" id="v-legende">Vorschau oberer Seitenrand A4</p>
+      </div>
+    </div>
+
+    <form class="feldgruppe" id="einst" autocomplete="off">
+      <fieldset class="gruppe">
+        <legend>Text und Schrift</legend>
+        <div class="feld">
+          <label for="f-vorsatz">Text vor der Bezeichnung</label>
+          <input type="text" id="f-vorsatz" name="vorsatz">
+        </div>
+        <div class="zwei">
+          <div class="feld">
+            <label for="f-schrift">Schrift</label>
+            <select id="f-schrift" name="schrift"></select>
+          </div>
+          <div class="feld">
+            <label for="f-farbe">Farbe</label>
+            <input type="color" id="f-farbe" name="farbe" class="farbe">
+          </div>
+        </div>
+        <div class="pipette">
+          <button type="button" class="textknopf" id="pip-oeffnen" aria-expanded="false" aria-controls="pip-panel">Farbe aus Bild übernehmen (Pipette)</button>
+          <div class="pip-panel" id="pip-panel" hidden>
+            <div class="pip-flaeche" id="pip-flaeche">
+              <p class="pip-leer" id="pip-leer">Bild hierher ziehen, mit Strg+V einfügen oder <button type="button" class="textknopf" id="pip-waehlen">Bild wählen</button>. Das Bild bleibt auf Ihrem Gerät.</p>
+              <canvas id="pip-bild" tabindex="0" aria-label="Bild für die Pipette. Mit den Pfeiltasten zielen, mit Eingabe übernehmen." hidden></canvas>
+              <canvas class="pip-lupe" id="pip-lupe" aria-hidden="true" hidden></canvas>
+            </div>
+            <div class="pip-leiste">
+              <span class="pip-muster" id="pip-muster" aria-hidden="true"></span>
+              <code id="pip-wert"></code>
+              <button type="button" class="textknopf" id="pip-anderes" hidden>anderes Bild</button>
+              <button type="button" class="textknopf" id="pip-schliessen">schließen</button>
+            </div>
+            <p class="pip-meldung" id="pip-meldung" role="status"></p>
+          </div>
+        </div>
+        <div class="zwei gleich">
+          <div class="feld"><label for="f-groesse">Größe pt</label><input type="number" id="f-groesse" name="schriftgroesse" min="6" max="72" step="1"></div>
+          <label class="haken ende"><input type="checkbox" id="f-fett" name="fett">Fett</label>
+        </div>
+      </fieldset>
+
+      <fieldset class="gruppe">
+        <legend>Position</legend>
+        <div class="segment" role="radiogroup" aria-label="Position">
+          <label><input type="radio" name="position" id="f-pos-rechts" value="rechts">rechts oben</label>
+          <label><input type="radio" name="position" id="f-pos-links" value="links">links oben</label>
+        </div>
+        <div class="zwei gleich">
+          <div class="feld"><label for="f-oben">Abstand oben mm</label><input type="number" id="f-oben" name="randObenMm" min="0" max="100" step="1"></div>
+          <div class="feld"><label for="f-seite">Abstand seitlich mm</label><input type="number" id="f-seite" name="randSeiteMm" min="0" max="100" step="1"></div>
+        </div>
+        <label class="haken"><input type="checkbox" id="f-rahmen" name="rahmen">Rahmen</label>
+        <label class="haken"><input type="checkbox" id="f-weiss" name="weissesFeld">Weißer Hintergrund im Kasten</label>
+      </fieldset>
+
+      <fieldset class="gruppe">
+        <legend>Seiten</legend>
+        <div class="feld">
+          <label for="f-seiten">Stempel auf</label>
+          <select id="f-seiten" name="seiten">
+            <option value="nummeriert">Jede Seite, mit Seitenzahl</option>
+            <option value="alle">Jede Seite, ohne Seitenzahl</option>
+            <option value="erste">Nur erste Seite</option>
+            <option value="keine">Kein Stempel, nur einbrennen</option>
+          </select>
+        </div>
+        <label class="haken"><input type="checkbox" id="f-einseitig" name="einseitigOhneNummer">Einseitige PDFs ohne Seitenzahl</label>
+      </fieldset>
+
+      <details class="gruppe erweitert" id="erweitert">
+        <summary>Erweitert</summary>
+        <div class="erweitert-inhalt">
+          <label class="haken"><input type="checkbox" id="f-einbrennen" name="einbrennen">Markierungen und Kommentare einbrennen, Autor und Titel aus den PDF-Eigenschaften löschen</label>
+          <label class="haken"><input type="checkbox" id="f-namen" name="dateinamen"><span>Dateinamen vereinheitlichen, z.B. „<span id="namen-beispiel">Beilage_A_Kaufvertrag_2021-03-03.pdf</span>“</span></label>
+          <div class="feld">
+            <label for="f-ziel">Unterordner für das Ergebnis</label>
+            <input type="text" id="f-ziel" name="zielordner">
+          </div>
+          <label class="haken merken"><input type="checkbox" id="f-merken">Einstellungen auf diesem Gerät merken</label>
+        </div>
+      </details>
+    </form>
+    <input type="file" id="pip-in" accept="image/*" hidden>
+  </div>
+</aside>
 
 <div class="zieh-hinweis" id="zieh-hinweis" aria-hidden="true" hidden><p>Loslassen, um die Liste zu ersetzen</p></div>
 
