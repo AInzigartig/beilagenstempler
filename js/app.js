@@ -18,7 +18,7 @@ const BEGRIFFE = {
     gzLabel: "GZ", gzKurz: "GZ", intern: "Interne GZ", ortVerbinder: ", am ",
     anzeige: nr => "./" + nr, beispielNr: "A", gegnerPlatzhalter: "./",
     gerichtPlatzhalter: "z.B. Landesgericht für Zivilrechtssachen Wien\nSchmerlingplatz 11\n1011 Wien",
-    ortPlatzhalter: "z.B. Wien", gzPlatzhalter: "z.B. 11 Cg 215/24d",
+    ortPlatzhalter: "z.B. Wien", gzPlatzhalter: "z.B. 12 Cg 34/26k",
     untertitelPlatzhalter: "z.B. der von der klagenden Partei vorgelegten Urkunden",
     benennung: "Die Bezeichnung steht am Anfang des Dateinamens, danach folgt ein Leerzeichen, Unterstrich, Punkt oder Bindestrich. Zum Beispiel „A Kaufvertrag.pdf“, „BU_2021-03-03 E-Mail.pdf“, „12 Rechnung.pdf“ oder „Beilage 3 Gutachten.pdf“.",
     beispiele: [
@@ -763,6 +763,7 @@ function zhAufbauen(zh, d, e, i) {
 
   if (d.frueher) {
     const c = chip("info", d.frueher);
+    c.title = d.frueherQuelle ? `Steht schon im bisherigen Verzeichnis „${d.frueherQuelle}“.` : d.schriftsatz ? `Gehört zum älteren Schriftsatz „${d.schriftsatz}“.` : "";
     if (d.frueherAus) zeile(c, aktion(e.seiten === "keine" ? "trotzdem einbrennen" : "trotzdem stempeln", "frueher-" + i, `${d.name} trotzdem ${e.seiten === "keine" ? "einbrennen" : "stempeln"}`, () => {
       d.frueherAus = false; d.vonHand = true; d.aktiv = true; zustand.doppeltBestaetigt = false; tabelleZeichnen();
       const k = $("akt-" + zustand.eintraege.indexOf(d)); if (k) k.focus();
@@ -819,12 +820,11 @@ function zaehlerSetzen(e) {
   const bereit = zustand.eintraege.filter(d => wirksam(d, e)).length;
   const warn = zustand.eintraege.filter(d => zeilenWarnungen(d, e, dop).length).length;
   const weg = zustand.eintraege.filter(d => d.fehler).length;
-  const aus = zustand.eintraege.filter(d => !d.fehler && d.seiten != null && !wirksam(d, e) && !zeilenWarnungen(d, e, dop).length).length;
   const lesen = zustand.eintraege.filter(d => !d.fehler && d.seiten == null).length;
-  const teile = [`${bereit} bereit`];
+  const gesamt = zustand.eintraege.length;
+  const teile = [`${bereit} von ${gesamt} ${bereit === 1 ? "wird" : "werden"} ${e.seiten === "keine" ? "eingebrannt" : "gestempelt"}`];
   if (warn) teile.push(`${warn} ${warn === 1 ? "Warnung" : "Warnungen"}`);
   if (weg) teile.push(`${weg} übersprungen`);
-  if (aus) teile.push(`${aus} nicht ausgewählt`);
   if (lesen) teile.push(`${lesen} ${lesen === 1 ? "wird" : "werden"} gelesen`);
   statusSetzen(teile.join(", "));
 }
@@ -1018,7 +1018,7 @@ async function uebernehmen(liste, modus, ordner, ordnerName) {
     return {
       name, nr: erkenneNummer(name, zustand.recht), manuell: false, aktiv: true, seiten: null, quelle, fehler: null,
       unterordner: unterordner || null, schriftsatz: ss ? ss.text : null,
-      frueher: frueher ? "früherer Schriftsatz" : null, frueherAus: frueher,
+      frueher: frueher ? "älterer Schriftsatz" : null, frueherAus: frueher,
     };
   });
   imVerzeichnisMarkieren();
@@ -1044,7 +1044,7 @@ async function uebernehmen(liste, modus, ordner, ordnerName) {
     ? " – das Ergebnis wird direkt in einem Unterordner dieses Ordners gespeichert."
     : " – das Ergebnis kommt als Download."));
   if (ordnerSchriftsatz.size > 1) {
-    z.append(` ${ordnerSchriftsatz.size} Schriftsatz-Ordner erkannt, neuester: „${ordnerSchriftsatz.get(neuester).text}“. PDFs früherer Schriftsätze sind nicht vorausgewählt.`);
+    z.append(` ${ordnerSchriftsatz.size} Schriftsatz-Ordner erkannt, neuester: „${ordnerSchriftsatz.get(neuester).text}“. PDFs älterer Schriftsätze sind nicht vorausgewählt.`);
   } else if (ordnerSchriftsatz.size === 1) {
     z.append(` Schriftsatz-Ordner „${ordnerSchriftsatz.get(neuester).text}“ erkannt.`);
   }
@@ -1270,7 +1270,7 @@ async function starten() {
     statusSetzen("Erstelle ZIP-Datei …");
     const zip = new JSZip();
     for (const r of ergebnisse) zip.file(r.name, r.bytes);
-    download = { daten: await zip.generateAsync({ type: "blob" }), name: `${e.zielordner}.zip` };
+    download = { daten: await zip.generateAsync({ type: "blob" }), name: `${B().mehrzahl}_${heuteIso()}.zip` };
     herunterladen(download.daten, download.name, "application/zip");
     wo = `als ${download.name} heruntergeladen`;
   }
@@ -1599,7 +1599,7 @@ function vzStatus(text, art) {
 // PDFs, deren Bezeichnung schon im bisherigen Verzeichnis steht, sind beim Stempeln nicht vorausgewählt
 function imVerzeichnisMarkieren() {
   for (const d of zustand.eintraege) {
-    if (d.nr && zustand.vz.bekannt.has(d.nr) && !d.frueher && !d.vonHand) { d.frueher = "schon im Verzeichnis"; d.frueherAus = true; }
+    if (d.nr && zustand.vz.bekannt.has(d.nr) && !d.frueher && !d.vonHand) { d.frueher = "steht schon im Verzeichnis"; d.frueherQuelle = zustand.vz.quelle; d.frueherAus = true; }
   }
 }
 
@@ -1636,9 +1636,9 @@ async function verzeichnisOeffnen(datei, still) {
   if (zustand.vz.art !== erg.art) vzArtSetzen(erg.art); else vzZeichnen();
   vzKopfMerken();
   const neu = erg.art === "eigen" ? vzListe().filter(e => e.neu).length : 0;
-  vzStatus(`„${datei.name}“ geöffnet: ${zeilen.length} Einträge übernommen${neu ? `, ${neu} ${neu === 1 ? B().einzahl : B().mehrzahl} neu angehängt` : ""}.`, "ok");
+  vzStatus(`${still ? `Bisheriges Verzeichnis „${datei.name}“ aus dem Ordner übernommen` : `„${datei.name}“ geöffnet`}: ${zeilen.length} Einträge${neu ? `, ${neu} ${neu === 1 ? B().einzahl : B().mehrzahl} neu angehängt` : ""}.`, "ok");
   quelleZeileSetzen();
-  ansage(`Verzeichnis ${datei.name} geöffnet, ${zeilen.length} Einträge.`);
+  ansage(`Bisheriges Verzeichnis ${datei.name} ${still ? "aus dem Ordner übernommen" : "geöffnet"}, ${zeilen.length} Einträge.`);
   return erg.art;
 }
 
