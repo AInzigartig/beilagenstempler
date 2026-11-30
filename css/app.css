@@ -140,6 +140,23 @@ details.protokoll pre { font: 12px/1.5 var(--font-mono); background: var(--bg); 
 .zahlen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .zwei { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; }
 .farbe { width: 46px; height: 36px; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+/* Pipette: Schriftfarbe aus einem Bild */
+.pipette { display: grid; gap: 8px; justify-items: start; font-size: 14px; }
+.pip-panel { width: 100%; display: grid; gap: 8px; }
+.pip-flaeche { position: relative; border: 1.5px dashed var(--line); border-radius: 8px; background: var(--bg); min-height: 110px; display: grid; place-items: center; padding: 8px; overflow: hidden; }
+.pip-flaeche.ziel { border-color: var(--accent); background: var(--accent-soft); }
+.pip-leer { margin: 0; color: var(--muted); font-size: 13px; text-align: center; }
+#pip-bild { display: block; max-width: 100%; max-height: 320px; cursor: crosshair; touch-action: none; image-rendering: auto; }
+.pip-lupe { position: absolute; left: 0; top: 0; width: 99px; height: 99px; border-radius: 50%; box-shadow: 0 2px 8px rgba(0,0,0,0.35), 0 0 0 2px var(--surface); pointer-events: none; image-rendering: pixelated; }
+.pip-leiste { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.pip-muster { width: 22px; height: 22px; border-radius: 5px; border: 1px solid var(--line); background: #000; flex: none; }
+.pip-leiste code { min-width: 7ch; }
+.pip-leiste #pip-anderes { margin-left: auto; }
+.pip-leiste #pip-anderes[hidden] + #pip-schliessen { margin-left: auto; }
+.pip-meldung { margin: 0; font-size: 13px; color: var(--muted); }
+.pip-meldung:empty { display: none; }
+.pip-meldung.ok { color: var(--ok); font-weight: 600; }
+.pip-meldung.fehler { color: var(--warn); font-weight: 600; }
 .segment { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 .segment label { text-align: center; padding: 7px 4px; cursor: pointer; font-size: 14px; color: var(--ink); }
 .segment input { position: absolute; opacity: 0; pointer-events: none; }

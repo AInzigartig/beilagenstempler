@@ -136,6 +136,23 @@
           <input type="color" id="f-farbe" name="farbe" class="farbe">
         </div>
       </div>
+      <div class="pipette">
+        <button type="button" class="textknopf" id="pip-oeffnen" aria-expanded="false" aria-controls="pip-panel">Farbe aus Bild übernehmen (Pipette)</button>
+        <div class="pip-panel" id="pip-panel" hidden>
+          <div class="pip-flaeche" id="pip-flaeche">
+            <p class="pip-leer" id="pip-leer">Bild hierher ziehen, mit Strg+V einfügen oder <button type="button" class="textknopf" id="pip-waehlen">Bild wählen</button>. Das Bild bleibt auf Ihrem Gerät.</p>
+            <canvas id="pip-bild" tabindex="0" aria-label="Bild für die Pipette. Mit den Pfeiltasten zielen, mit Eingabe übernehmen." hidden></canvas>
+            <canvas class="pip-lupe" id="pip-lupe" aria-hidden="true" hidden></canvas>
+          </div>
+          <div class="pip-leiste">
+            <span class="pip-muster" id="pip-muster" aria-hidden="true"></span>
+            <code id="pip-wert"></code>
+            <button type="button" class="textknopf" id="pip-anderes" hidden>anderes Bild</button>
+            <button type="button" class="textknopf" id="pip-schliessen">schließen</button>
+          </div>
+          <p class="pip-meldung" id="pip-meldung" role="status"></p>
+        </div>
+      </div>
       <div class="feld">
         <span class="feldtitel">Position</span>
         <div class="segment" role="radiogroup" aria-label="Position">
@@ -170,6 +187,7 @@
       <hr class="trenn">
       <label class="haken merken"><input type="checkbox" id="f-merken">Einstellungen auf diesem Gerät merken</label>
     </form>
+    <input type="file" id="pip-in" accept="image/*" hidden>
   </aside>
 </main>
 
@@ -211,5 +229,6 @@
 <script src="js/kern.js"></script>
 <script src="js/verzeichnis.js"></script>
 <script src="js/app.js"></script>
+<script src="js/pipette.js"></script>
 </body>
 </html>
