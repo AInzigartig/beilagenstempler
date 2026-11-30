@@ -305,6 +305,8 @@ function sortiereEintraege() {
 }
 
 function wirksam(d, e) {
+  // bereits gestempelte Dateien sind beim Stempeln abgewählt, beim reinen Einbrennen nicht (bis man selbst wählt)
+  if (d.gestempeltAus && e.seiten !== "keine") return false;
   return d.aktiv && !d.fehler && (e.seiten === "keine" || !!d.nr);
 }
 
@@ -373,7 +375,7 @@ function tabelleZeichnen() {
     cb.setAttribute("aria-label", "Bearbeiten: " + d.name);
     cb.addEventListener("change", () => {
       if (cb.checked && !d.nr && formularLesen().seiten !== "keine") { cb.checked = false; $("nr-" + i).focus(); return; }
-      d.aktiv = cb.checked; zustand.doppeltBestaetigt = false; tabelleZeichnen();
+      d.aktiv = cb.checked; d.gestempeltAus = false; zustand.doppeltBestaetigt = false; tabelleZeichnen();
     });
     tdA.appendChild(cb);
 
@@ -396,7 +398,8 @@ function tabelleZeichnen() {
       const c = document.createElement("span");
       c.className = "chip warn gestempelt";
       c.textContent = "bereits gestempelt?";
-      c.title = `Auf Seite 1 steht schon „${d.gestempelt}“ (oben oder in einem Kommentar). Zum Stempeln trotzdem ankreuzen.`;
+      c.title = `Auf Seite 1 steht schon „${d.gestempelt}“ (oben oder in einem Kommentar). ` +
+        (e.seiten === "keine" ? "Beim reinen Einbrennen bleibt die Datei ausgewählt." : "Zum Stempeln trotzdem ankreuzen.");
       tdD.append(" ", c);
     }
     if (namen.has(d)) {
@@ -717,9 +720,9 @@ async function uebernehmen(liste, modus, ordner, ordnerName) {
       if (doc.needsPassword()) { d.fehler = "passwortgeschützt"; d.aktiv = false; }
       else {
         d.seiten = doc.countPages();
-        // schon gestempelt? Dann standardmäßig abwählen
+        // schon gestempelt? Dann beim Stempeln standardmäßig abgewählt (siehe wirksam)
         try { d.gestempelt = vorhandenerStempel(doc); } catch (_) { d.gestempelt = null; }
-        if (d.gestempelt) d.aktiv = false;
+        d.gestempeltAus = !!d.gestempelt;
       }
     } catch (_) {
       d.fehler = "nicht lesbar"; d.aktiv = false;
