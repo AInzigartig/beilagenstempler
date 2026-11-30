@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Beilagenstempler</title>
+<meta name="description" content="Beilagen und Anlagen für Gerichtseingaben kostenlos stempeln (Beilage ./A, Anlage K 1), Kommentare einbrennen und das Beilagenverzeichnis als Word-Datei erstellen. Ihre PDFs werden nur in Ihrem Browser verarbeitet und nirgends hochgeladen.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<header class="kopf wrap">
+  <div>
+    <div class="marke-name">
+      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="1.5" y="1.5" width="31" height="31" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><text x="17" y="22" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="12" fill="currentColor">./A</text></svg>
+      <h1 data-app-name>Beilagenstempler</h1>
+    </div>
+    <p class="unterzeile">Beilagen stempeln, Kommentare einbrennen und das <span data-begriff="verzeichnis">Beilagenverzeichnis</span> erstellen. Kostenlos und ohne Anmeldung.</p>
+  </div>
+  <ul class="vertrauen" aria-label="Datenschutz">
+    <li>Kein Upload</li>
+    <li>Kein Tracking</li>
+    <li>Keine Cookies</li>
+    <li>Quellcode offen</li>
+  </ul>
+</header>
+
+<main class="wrap raster">
+  <div class="links">
+
+    <section class="karte" aria-labelledby="h-wahl">
+      <div class="schritt"><span class="nr">1</span><h2 id="h-wahl"><span data-begriff="mehrzahl">Beilagen</span> wählen</h2></div>
+      <div class="ablage" id="ablage">
+        <button type="button" class="primaer" id="btn-ordner">Ordner wählen</button>
+        <p>oder PDFs hierher ziehen</p>
+        <button type="button" class="textknopf" id="btn-dateien">einzelne Dateien wählen</button>
+        <input type="file" id="in-dateien" accept=".pdf,application/pdf" multiple hidden>
+        <input type="file" id="in-ordner" webkitdirectory hidden>
+      </div>
+      <p class="ordnerzeile" id="ordnerzeile" hidden></p>
+    </section>
+
+    <section class="karte" aria-labelledby="h-liste">
+      <div class="schritt"><span class="nr">3</span><h2 id="h-liste">Prüfen und stempeln</h2><span class="rechts" id="zaehler"></span></div>
+      <div class="tabelle-wrap tabelle-hoehe">
+        <table>
+          <thead><tr><th>Aktiv</th><th>Bezeichnung</th><th class="zahl">Seiten</th><th>Stempel</th><th>Datei</th></tr></thead>
+          <tbody id="zeilen"></tbody>
+        </table>
+      </div>
+      <p class="hinweis" id="hinweis-erkennung"></p>
+      <div class="aktion">
+        <div class="balken" aria-hidden="true"><div id="balken"></div></div>
+        <p class="status" id="status" role="status">Wählen Sie zuerst den Ordner mit den Beilagen.</p>
+        <button type="button" class="primaer" id="btn-start" disabled>Einbrennen + Stempeln</button>
+      </div>
+      <details class="protokoll" id="protokoll"><summary>Protokoll</summary><pre id="log"></pre></details>
+    </section>
+
+    <section class="karte" aria-labelledby="h-vz" id="vz-karte">
+      <div class="schritt"><span class="nr">4</span><h2 id="h-vz">Beilagenverzeichnis</h2><span class="rechts" id="vz-zaehler"></span></div>
+      <div class="segment vz-art" role="radiogroup" aria-label="Art des Verzeichnisses">
+        <label><input type="radio" name="vz-art" id="vz-art-eigen" value="eigen" checked>Eigene <span data-begriff="mehrzahl">Beilagen</span></label>
+        <label><input type="radio" name="vz-art" id="vz-art-gegner" value="gegner">Gegenseite (intern)</label>
+      </div>
+      <form class="vz-kopf" id="vz-kopf" autocomplete="off">
+        <div class="feld breit2 hoch nur-eigen"><label for="vz-gericht">Gericht</label><textarea id="vz-gericht" rows="3"></textarea></div>
+        <div class="feld"><label for="vz-gz" id="vz-gz-label">GZ</label><input type="text" id="vz-gz"></div>
+        <div class="feld"><label for="vz-zeichen" id="vz-zeichen-label">Unser Zeichen</label><input type="text" id="vz-zeichen" placeholder="z.B. 01/2026"></div>
+        <div class="feld nur-eigen"><label for="vz-ort">Ort</label><input type="text" id="vz-ort"></div>
+        <div class="feld nur-eigen"><label for="vz-datum">Datum</label><input type="text" id="vz-datum"></div>
+        <div class="feld breit4 nur-eigen"><label for="vz-untertitel">Untertitel</label><input type="text" id="vz-untertitel"></div>
+        <div class="feld breit4"><label for="vz-neu" id="vz-neu-label">„Vorgelegt mit“ für neue Einträge</label><input type="text" id="vz-neu"></div>
+      </form>
+      <div class="tabelle-wrap tabelle-hoehe">
+        <table class="vz-tabelle">
+          <thead><tr><th>Nr.</th><th>Inhalt</th><th>Vorgelegt mit</th><th></th></tr></thead>
+          <tbody id="vz-zeilen"></tbody>
+        </table>
+      </div>
+      <div class="gegner-werkzeug nur-gegner">
+        <button type="button" class="textknopf" id="vz-plus">+ Zeile</button>
+        <span class="trennstrich" aria-hidden="true"></span>
+        <label for="vz-von">Bereich anlegen von</label><input type="text" id="vz-von" placeholder="1">
+        <label for="vz-bis">bis</label><input type="text" id="vz-bis" placeholder="15">
+        <button type="button" class="textknopf" id="vz-bereich">anlegen</button>
+      </div>
+      <p class="hinweis" id="vz-hinweis"></p>
+      <div class="aktion">
+        <p class="status voll" id="vz-status" role="status"></p>
+        <div class="knopfreihe">
+          <button type="button" class="textknopf" id="vz-laden">Liste laden …</button>
+          <button type="button" class="textknopf" id="vz-sichern">Liste herunterladen</button>
+          <button type="button" class="textknopf" id="vz-leeren">Liste leeren</button>
+          <input type="file" id="vz-in" accept=".json,application/json" hidden>
+          <button type="button" class="primaer" id="vz-start" disabled>Word-Verzeichnis erstellen</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <aside class="karte einst" aria-labelledby="h-stempel">
+    <div class="schritt"><span class="nr">2</span><h2 id="h-stempel">Stempel</h2><button type="button" class="textknopf rechts" id="btn-standard">Standard</button></div>
+
+    <div class="segment" role="radiogroup" aria-label="Rechtsraum">
+      <label><input type="radio" name="recht" id="f-recht-at" value="at">Österreich</label>
+      <label><input type="radio" name="recht" id="f-recht-de" value="de">Deutschland</label>
+    </div>
+
+    <div class="vorschau" aria-hidden="true">
+      <div>
+        <div class="blatt" id="blatt">
+          <div class="zeile"></div><div class="zeile"></div><div class="zeile"></div><div class="zeile"></div>
+          <div class="zeile"></div><div class="zeile"></div><div class="zeile"></div><div class="zeile"></div>
+          <div class="v-stempel" id="v-stempel">Beilage ./A, 1</div>
+        </div>
+        <p class="v-legende" id="v-legende">Vorschau oberer Seitenrand A4</p>
+      </div>
+    </div>
+
+    <form class="feldgruppe" id="einst" autocomplete="off">
+      <div class="feld">
+        <label for="f-vorsatz">Text vor der Bezeichnung</label>
+        <input type="text" id="f-vorsatz" name="vorsatz">
+      </div>
+      <div class="zwei">
+        <div class="feld">
+          <label for="f-schrift">Schrift</label>
+          <select id="f-schrift" name="schrift"></select>
+        </div>
+        <div class="feld">
+          <label for="f-farbe">Farbe</label>
+          <input type="color" id="f-farbe" name="farbe" class="farbe">
+        </div>
+      </div>
+      <div class="feld">
+        <span class="feldtitel">Position</span>
+        <div class="segment" role="radiogroup" aria-label="Position">
+          <label><input type="radio" name="position" id="f-pos-rechts" value="rechts">rechts oben</label>
+          <label><input type="radio" name="position" id="f-pos-links" value="links">links oben</label>
+        </div>
+      </div>
+      <div class="zahlen">
+        <div class="feld"><label for="f-groesse">Größe pt</label><input type="number" id="f-groesse" name="schriftgroesse" min="6" max="72" step="1"></div>
+        <div class="feld"><label for="f-oben">oben mm</label><input type="number" id="f-oben" name="randObenMm" min="0" max="100" step="1"></div>
+        <div class="feld"><label for="f-seite">seitlich mm</label><input type="number" id="f-seite" name="randSeiteMm" min="0" max="100" step="1"></div>
+      </div>
+      <label class="haken"><input type="checkbox" id="f-fett" name="fett">Fett</label>
+      <label class="haken"><input type="checkbox" id="f-rahmen" name="rahmen">Rahmen</label>
+      <label class="haken"><input type="checkbox" id="f-weiss" name="weissesFeld">Weißer Hintergrund im Kasten</label>
+      <div class="feld">
+        <label for="f-seiten">Seiten</label>
+        <select id="f-seiten" name="seiten">
+          <option value="nummeriert">Jede Seite, mit Seitenzahl</option>
+          <option value="alle">Jede Seite, ohne Seitenzahl</option>
+          <option value="erste">Nur erste Seite</option>
+          <option value="keine">Kein Stempel, nur einbrennen</option>
+        </select>
+      </div>
+      <label class="haken"><input type="checkbox" id="f-einseitig" name="einseitigOhneNummer">Einseitige PDFs ohne Seitenzahl</label>
+      <hr class="trenn">
+      <label class="haken"><input type="checkbox" id="f-einbrennen" name="einbrennen">Markierungen und Kommentare einbrennen, Autor und Titel aus den PDF-Eigenschaften löschen</label>
+      <div class="feld">
+        <label for="f-ziel">Unterordner für das Ergebnis</label>
+        <input type="text" id="f-ziel" name="zielordner">
+      </div>
+      <hr class="trenn">
+      <label class="haken merken"><input type="checkbox" id="f-merken">Einstellungen auf diesem Gerät merken</label>
+    </form>
+  </aside>
+</main>
+
+<section class="wrap erklaerung" aria-label="Erklärung">
+  <div class="karte">
+    <h2>Ihre Dateien bleiben bei Ihnen</h2>
+    <p>Die PDFs werden ausschließlich in Ihrem Browser auf Ihrem Gerät bearbeitet. Sie werden an keinen Server übertragen, nicht gespeichert und können von niemandem eingesehen werden, auch nicht vom Betreiber dieser Seite.</p>
+    <p>Die Seite lädt nichts von fremden Anbietern, setzt keine Cookies und zählt keine Besucher. Ihre Einstellungen bleiben nur dann in Ihrem Browser gespeichert, wenn Sie „Einstellungen auf diesem Gerät merken“ ankreuzen.</p>
+  </div>
+  <div class="karte">
+    <h2>So prüfen Sie das selbst</h2>
+    <ol>
+      <li>Seite öffnen und warten, bis sie vollständig geladen ist.</li>
+      <li>Internetverbindung trennen (WLAN aus).</li>
+      <li><span data-begriff="mehrzahl">Beilagen</span> stempeln: Es funktioniert trotzdem, weil nichts übertragen wird.</li>
+    </ol>
+    <p class="bereit" id="bereit" hidden>Alles geladen. Sie können die Internetverbindung jetzt trennen.</p>
+    <p>Der vollständige <a id="link-quellcode2" href="https://github.com/" rel="noopener">Quellcode</a> ist öffentlich einsehbar.</p>
+  </div>
+  <div class="karte">
+    <h2>So benennen Sie die Dateien</h2>
+    <p id="erkl-benennung"></p>
+    <p>Die Bezeichnung lässt sich in der Liste auch händisch eintragen. Die Originale bleiben unverändert. Das Ergebnis landet in einem Unterordner oder kommt als Download.</p>
+  </div>
+</section>
+
+<footer>
+  <p>Ohne Gewähr: Bitte prüfen Sie das Ergebnis vor dem Einbringen. Ordner direkt speichern funktioniert in Edge und Chrome, andere Browser liefern eine ZIP-Datei.</p>
+  <nav aria-label="Rechtliches">
+    <a href="impressum.html">Impressum</a>
+    <a href="datenschutz.html">Datenschutz</a>
+    <a href="lizenzen.html">Lizenzen</a>
+    <a id="link-quellcode" href="https://github.com/" rel="noopener">Quellcode</a>
+  </nav>
+</footer>
+
+<script src="js/konfig.js"></script>
+<script src="vendor/jszip/jszip.min.js"></script>
+<script src="js/kern.js"></script>
+<script src="js/verzeichnis.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

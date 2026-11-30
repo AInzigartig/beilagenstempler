@@ -1,0 +1,48 @@
+# Beilagenstempler – Einstellungen für Apache-Webserver (World4You, easyname, netcup, Hetzner Webhosting u.a.)
+# Diese Datei liegt im selben Ordner wie index.html.
+
+Options -Indexes
+DirectoryIndex index.html
+AddDefaultCharset utf-8
+
+# Dateitypen (wichtig: WebAssembly muss als application/wasm ausgeliefert werden)
+AddType application/wasm .wasm
+AddType text/javascript .js .mjs
+AddType image/svg+xml .svg
+AddType font/ttf .ttf
+AddType application/vnd.openxmlformats-officedocument.wordprocessingml.document .docx
+AddCharset utf-8 .html .css .js .md .txt
+
+<IfModule mod_headers.c>
+  # Sicherheitsregeln: Die Seite darf nur Dateien von diesem Server laden und nichts an fremde Server senden.
+  Header always set Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "DENY"
+  Header always set Referrer-Policy "no-referrer"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), bluetooth=()"
+  Header always set Cross-Origin-Opener-Policy "same-origin"
+  Header always set Cross-Origin-Resource-Policy "same-origin"
+
+  # Erst einschalten, wenn die Seite sicher über HTTPS läuft (dann dauerhaft nur noch HTTPS):
+  # Header always set Strict-Transport-Security "max-age=31536000"
+
+  # Zwischenspeichern: Programmdateien immer auf Aktualität prüfen, Schriften 30 Tage behalten
+  <FilesMatch "\.(html|js|css|wasm|docx|json)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  <FilesMatch "\.(ttf|svg)$">
+    Header set Cache-Control "public, max-age=2592000"
+  </FilesMatch>
+</IfModule>
+
+# Komprimieren (die PDF-Engine schrumpft von 10 auf knapp 5 MB)
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css text/javascript application/javascript application/wasm image/svg+xml font/ttf application/json
+</IfModule>
+
+# HTTPS erzwingen: Viele Hoster haben dafür einen Schalter im Kundenbereich. Sonst die folgenden Zeilen aktivieren.
+# <IfModule mod_rewrite.c>
+#   RewriteEngine On
+#   RewriteCond %{HTTPS} !=on
+#   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+# </IfModule>

@@ -1,0 +1,1129 @@
+// Beilagenstempler – Oberfläche
+// Alles läuft im Browser. Dateien werden nur gelesen, bearbeitet und lokal gespeichert oder heruntergeladen.
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+(() => {
+"use strict";
+
+const K = window.KONFIG || {};
+const $ = id => document.getElementById(id);
+const istDeHost = (K.deHosts || []).includes(location.hostname);
+const APP_NAME = (istDeHost && K.nameDe) || K.name || "Beilagenstempler";
+
+// ---------- Begriffe je Rechtsraum ----------
+const BEGRIFFE = {
+  at: {
+    einzahl: "Beilage", mehrzahl: "Beilagen", verzeichnis: "Beilagenverzeichnis",
+    gzLabel: "GZ", gzKurz: "GZ", intern: "Interne GZ", ortVerbinder: ", am ",
+    vzDatei: "Beilagenverzeichnis.json", gegnerDatei: "Beilagenverzeichnis_Gegner.json",
+    anzeige: nr => "./" + nr, beispielNr: "A", gegnerPlatzhalter: "./",
+    gerichtPlatzhalter: "z.B. Landesgericht für Zivilrechtssachen Wien\nSchmerlingplatz 11\n1011 Wien",
+    ortPlatzhalter: "z.B. Wien", gzPlatzhalter: "z.B. 11 Cg 215/24d",
+    untertitelPlatzhalter: "z.B. der von der klagenden Partei vorgelegten Urkunden",
+    benennung: "Die Bezeichnung steht am Anfang des Dateinamens, danach folgt ein Leerzeichen, Unterstrich, Punkt oder Bindestrich. Zum Beispiel „A Kaufvertrag.pdf“, „BU_2021-03-03 E-Mail.pdf“, „12 Rechnung.pdf“ oder „Beilage 3 Gutachten.pdf“.",
+    beispiele: [
+      { name: "A_2021-03-03 Kaufvertrag.pdf", nr: "A", seiten: 4 },
+      { name: "B Mailverkehr.pdf", nr: "B", seiten: 12 },
+      { name: "12 Kontoauszug.pdf", nr: "12", seiten: 1 },
+    ],
+    vzBeispiele: [
+      { nr: "A", inhalt: "Kaufvertrag vom 03.03.2021" },
+      { nr: "B", inhalt: "Mailverkehr" },
+    ],
+    gegnerBeispiele: [
+      { nr: "1", inhalt: "Firmenbuchauszug" },
+      { nr: "2", inhalt: "E-Mail vom 30.11.2021" },
+    ],
+    bereichBeispiel: "./1 bis ./15",
+    bereichFehler: "Bitte einen Bereich wie 1 bis 15 oder A bis K angeben.",
+    bereichVon: "1", bereichBis: "15",
+  },
+  de: {
+    einzahl: "Anlage", mehrzahl: "Anlagen", verzeichnis: "Anlagenverzeichnis",
+    gzLabel: "Aktenzeichen", gzKurz: "Az.", intern: "Internes Zeichen", ortVerbinder: ", den ",
+    vzDatei: "Anlagenverzeichnis.json", gegnerDatei: "Anlagenverzeichnis_Gegner.json",
+    anzeige: nr => nr, beispielNr: "K 1", gegnerPlatzhalter: "B 1",
+    gerichtPlatzhalter: "z.B. Landgericht München I\nPrielmayerstraße 7\n80335 München",
+    ortPlatzhalter: "z.B. München", gzPlatzhalter: "z.B. 12 O 345/26",
+    untertitelPlatzhalter: "z.B. zum Schriftsatz der Klägerin",
+    benennung: "Die Bezeichnung steht am Anfang des Dateinamens, danach folgt ein Leerzeichen, Unterstrich, Punkt oder Bindestrich. Zum Beispiel „K1 Kaufvertrag.pdf“, „K 12_Gutachten.pdf“, „Anlage B3 Schreiben.pdf“ oder „1 Rechnung.pdf“.",
+    beispiele: [
+      { name: "K1 Kaufvertrag.pdf", nr: "K 1", seiten: 4 },
+      { name: "K2_Mailverkehr.pdf", nr: "K 2", seiten: 12 },
+      { name: "Anlage K3 Rechnung.pdf", nr: "K 3", seiten: 1 },
+    ],
+    vzBeispiele: [
+      { nr: "K 1", inhalt: "Kaufvertrag vom 03.03.2021" },
+      { nr: "K 2", inhalt: "Mailverkehr" },
+    ],
+    gegnerBeispiele: [
+      { nr: "B 1", inhalt: "Handelsregisterauszug" },
+      { nr: "B 2", inhalt: "E-Mail vom 30.11.2021" },
+    ],
+    bereichBeispiel: "B 1 bis B 15",
+    bereichFehler: "Bitte einen Bereich wie B 1 bis B 15, 1 bis 15 oder A bis K angeben.",
+    bereichVon: "B 1", bereichBis: "B 15",
+  },
+};
+
+// Abstand der Grundlinie vom oberen Rand einer Zeile mit line-height 1 (für die Vorschau)
+const GRUNDLINIE = { sans: 0.8465, serif: 0.8375, mono: 0.7665 };
+const CSS_SCHRIFT = { sans: '"Stempel Sans", Arial, sans-serif', serif: '"Stempel Serif", "Times New Roman", serif', mono: '"Stempel Mono", "Courier New", monospace' };
+const DOCX_TYP = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+// ---------- Speichern nur nach Zustimmung (localStorage, nur auf diesem Gerät) ----------
+const S = { merken: "beilagenstempler.merken", einst: "beilagenstempler.einstellungen", vz: "beilagenstempler.verzeichnis" };
+function lsLesen(k) { try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : null; } catch (_) { return null; } }
+function lsSchreiben(k, v) { if (!zustand.merken) return; try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} }
+function allesVergessen() { try { for (const k of Object.values(S)) localStorage.removeItem(k); } catch (_) {} }
+function merkenGesetzt() { try { return localStorage.getItem(S.merken) === "1"; } catch (_) { return false; } }
+
+const zustand = {
+  recht: "at",
+  einst: { at: { ...VOREINSTELLUNG.at }, de: { ...VOREINSTELLUNG.de } },
+  merken: false,
+  eintraege: [],        // { name, nr, manuell, aktiv, seiten, quelle, fehler }
+  modus: null,          // "ordner" (direkt in den Ordner schreiben) oder "download"
+  ordner: null,         // FileSystemDirectoryHandle
+  laeuft: false,
+  doppeltBestaetigt: false,
+  vz: {
+    art: "eigen", gespeichert: new Map(), bekannt: new Set(), gegner: [], speicherTimer: null,
+    kopf: { at: { gericht: "", ort: "", untertitel: "" }, de: { gericht: "", ort: "", untertitel: "" } },
+  },
+};
+const B = () => BEGRIFFE[zustand.recht];
+
+function bereinigen(e, recht) {
+  const v = { ...VOREINSTELLUNG[recht] };
+  if (!e || typeof e !== "object") return v;
+  if (typeof e.vorsatz === "string") v.vorsatz = e.vorsatz.slice(0, 40);
+  if (SCHRIFTEN[e.schrift]) v.schrift = e.schrift;
+  for (const k of ["fett", "rahmen", "weissesFeld", "einseitigOhneNummer", "einbrennen"]) if (typeof e[k] === "boolean") v[k] = e[k];
+  if (/^#[0-9a-f]{6}$/i.test(e.farbe || "")) v.farbe = e.farbe;
+  if (e.position === "links" || e.position === "rechts") v.position = e.position;
+  if (["nummeriert", "alle", "erste", "keine"].includes(e.seiten)) v.seiten = e.seiten;
+  for (const [k, lo, hi] of [["schriftgroesse", 6, 72], ["randObenMm", 0, 100], ["randSeiteMm", 0, 100]]) {
+    if (Number.isFinite(e[k])) v[k] = Math.min(hi, Math.max(lo, e[k]));
+  }
+  if (typeof e.zielordner === "string" && e.zielordner.trim()) v.zielordner = e.zielordner.trim().slice(0, 60);
+  v.recht = recht;
+  return v;
+}
+
+function startRecht() {
+  if (istDeHost) return "de";
+  const sprache = (navigator.languages && navigator.languages[0]) || navigator.language || "";
+  return /^de-DE/i.test(sprache) ? "de" : "at";
+}
+
+// ---------- Laden der Bausteine (alles vom eigenen Server) ----------
+let mupdf = null, mupdfVersprechen = null;
+function ladeMupdf() {
+  if (!mupdfVersprechen) {
+    mupdfVersprechen = import(new URL("vendor/mupdf/mupdf.js", document.baseURI).href)
+      .then(m => (mupdf = m))
+      .catch(err => { mupdfVersprechen = null; throw err; });
+  }
+  return mupdfVersprechen;
+}
+const dateiCache = new Map();
+function ladeDatei(pfad) {
+  if (!dateiCache.has(pfad)) {
+    dateiCache.set(pfad, fetch(pfad, { credentials: "same-origin" })
+      .then(r => { if (!r.ok) throw new Error(`${pfad} (${r.status})`); return r.arrayBuffer(); })
+      .then(b => new Uint8Array(b))
+      .catch(err => { dateiCache.delete(pfad); throw err; }));
+  }
+  return dateiCache.get(pfad);
+}
+function schriftPfad(e) {
+  const s = SCHRIFTEN[e.schrift] || SCHRIFTEN.sans;
+  return "fonts/" + (e.fett ? s.fett : s.normal);
+}
+async function vorladen() {
+  try {
+    await ladeMupdf();
+    const pfade = ["vorlagen/verzeichnis.docx", "vorlagen/gegner.docx"];
+    for (const s of Object.values(SCHRIFTEN)) pfade.push("fonts/" + s.normal, "fonts/" + s.fett);
+    await Promise.all(pfade.map(ladeDatei));
+    $("bereit").hidden = false;
+  } catch (_) {
+    // Fehler zeigen sich erst, wenn etwas gebraucht wird
+  }
+}
+
+// ---------- Einstellungen ----------
+function schriftAuswahlFuellen() {
+  const sel = $("f-schrift");
+  for (const [k, s] of Object.entries(SCHRIFTEN)) {
+    const o = document.createElement("option");
+    o.value = k; o.textContent = s.name;
+    sel.appendChild(o);
+  }
+}
+
+function formularSetzen(e) {
+  $("f-recht-" + zustand.recht).checked = true;
+  $("f-vorsatz").value = e.vorsatz;
+  $("f-schrift").value = e.schrift;
+  $("f-farbe").value = e.farbe;
+  $(e.position === "links" ? "f-pos-links" : "f-pos-rechts").checked = true;
+  $("f-groesse").value = e.schriftgroesse;
+  $("f-oben").value = e.randObenMm;
+  $("f-seite").value = e.randSeiteMm;
+  $("f-fett").checked = e.fett;
+  $("f-rahmen").checked = e.rahmen;
+  $("f-weiss").checked = e.weissesFeld;
+  $("f-seiten").value = e.seiten;
+  $("f-einseitig").checked = e.einseitigOhneNummer;
+  $("f-einbrennen").checked = e.einbrennen;
+  $("f-ziel").value = e.zielordner;
+  abhaengigeFelder();
+}
+
+function abhaengigeFelder() {
+  const seiten = $("f-seiten").value;
+  $("f-einseitig").disabled = seiten !== "nummeriert";
+  const nurEinbrennen = seiten === "keine";
+  $("f-einbrennen").disabled = nurEinbrennen;
+  if (nurEinbrennen) $("f-einbrennen").checked = true;
+}
+
+function zahlAus(id, fallback, lo, hi) {
+  const v = parseFloat(String($(id).value).replace(",", "."));
+  return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : fallback;
+}
+
+function formularLesen() {
+  const std = VOREINSTELLUNG[zustand.recht];
+  const seiten = $("f-seiten").value;
+  return {
+    recht: zustand.recht,
+    vorsatz: $("f-vorsatz").value,
+    schrift: SCHRIFTEN[$("f-schrift").value] ? $("f-schrift").value : "sans",
+    fett: $("f-fett").checked,
+    schriftgroesse: zahlAus("f-groesse", std.schriftgroesse, 6, 72),
+    farbe: /^#[0-9a-f]{6}$/i.test($("f-farbe").value) ? $("f-farbe").value : "#000000",
+    position: $("f-pos-links").checked ? "links" : "rechts",
+    randObenMm: zahlAus("f-oben", std.randObenMm, 0, 100),
+    randSeiteMm: zahlAus("f-seite", std.randSeiteMm, 0, 100),
+    rahmen: $("f-rahmen").checked,
+    weissesFeld: $("f-weiss").checked,
+    seiten,
+    einseitigOhneNummer: $("f-einseitig").checked,
+    einbrennen: seiten === "keine" ? true : $("f-einbrennen").checked,
+    zielordner: $("f-ziel").value.trim(),
+  };
+}
+
+function einstellungenSichern() {
+  zustand.einst[zustand.recht] = formularLesen();
+  lsSchreiben(S.einst, { recht: zustand.recht, at: zustand.einst.at, de: zustand.einst.de });
+}
+
+// ---------- Vorschau (Maßstab 1 pt = 0,5 px) ----------
+function vorschauZeichnen() {
+  const e = formularLesen();
+  const k = 0.5;
+  const el = $("v-stempel");
+  if (e.seiten === "keine") {
+    el.hidden = true;
+    $("v-legende").textContent = "Kein Stempel: Es werden nur Markierungen und Kommentare eingebrannt.";
+    return;
+  }
+  el.hidden = false;
+  el.textContent = `${e.vorsatz}${B().beispielNr}` + (e.seiten === "nummeriert" ? ", 1" : "");
+  const fs = e.schriftgroesse * k;
+  const bo = GRUNDLINIE[e.schrift] || GRUNDLINIE.sans;
+  const versal = (SCHRIFTEN[e.schrift] || SCHRIFTEN.sans).versal;
+  const ohneKasten = !e.rahmen && !e.weissesFeld;
+  const st = el.style;
+  st.fontFamily = CSS_SCHRIFT[e.schrift] || CSS_SCHRIFT.sans;
+  st.fontSize = fs + "px";
+  st.fontWeight = e.fett ? "700" : "400";
+  st.lineHeight = "1";
+  st.color = e.farbe;
+  if (ohneKasten) {
+    st.height = "auto";
+    st.padding = "0";
+    st.top = (e.randObenMm * MM * k + (versal - bo) * fs) + "px";
+    st.border = "0";
+    st.background = "transparent";
+  } else {
+    st.height = (1.72 * fs) + "px";
+    st.padding = `${(1.06 - bo) * fs}px ${0.22 * fs}px 0`;
+    st.top = (e.randObenMm * MM * k) + "px";
+    st.border = e.rahmen ? `${k}px solid ${e.farbe}` : "0";
+    st.background = e.weissesFeld ? "#ffffff" : "transparent";
+  }
+  st.left = st.right = "auto";
+  st[e.position === "links" ? "left" : "right"] = (e.randSeiteMm * MM * k) + "px";
+  $("v-legende").textContent = "Vorschau Seite 1 (A4). " + (
+    e.seiten === "nummeriert" ? `Seite 2 erhält „${e.vorsatz}${B().beispielNr}, 2“.`
+    : e.seiten === "alle" ? "Jede weitere Seite erhält denselben Stempel."
+    : "Die übrigen Seiten bleiben ohne Stempel.");
+}
+
+// ---------- Begriffe ----------
+function begriffeSetzen() {
+  const b = B();
+  document.querySelectorAll("[data-begriff]").forEach(el => { el.textContent = b[el.dataset.begriff] || el.textContent; });
+  $("vz-gz-label").textContent = b.gzLabel;
+  $("vz-gz").placeholder = b.gzPlatzhalter;
+  $("vz-gericht").placeholder = b.gerichtPlatzhalter;
+  $("vz-ort").placeholder = b.ortPlatzhalter;
+  $("vz-untertitel").placeholder = b.untertitelPlatzhalter;
+  $("vz-von").placeholder = b.bereichVon;
+  $("vz-bis").placeholder = b.bereichBis;
+  $("erkl-benennung").textContent = b.benennung;
+  $("hinweis-erkennung").textContent = b.benennung;
+  vzArtTexte();
+}
+
+// ---------- Liste der PDFs ----------
+function nrSauber(v) {
+  let s = String(v || "").trim().replace(/^\.\/?/, "").replace(/^(?:beilage|anlage|urkunde|anhang)\s*/i, "").trim();
+  s = s.replace(/\s+/g, " ");
+  if (/^[a-z]{1,3}$/i.test(s)) return s.toUpperCase();
+  const m = /^([a-z]{1,3})\s?(\d{1,4})$/i.exec(s);
+  if (m && zustand.recht === "de") return `${m[1].toUpperCase()} ${m[2]}`;
+  return s;
+}
+
+function sortiereEintraege() {
+  zustand.eintraege.sort((a, b) => {
+    if (!a.nr !== !b.nr) return a.nr ? -1 : 1;
+    return vergleiche(a.nr, b.nr) || a.name.localeCompare(b.name, "de");
+  });
+}
+
+function wirksam(d, e) {
+  return d.aktiv && !d.fehler && (e.seiten === "keine" || !!d.nr);
+}
+
+function doppelte(e) {
+  if (e.seiten === "keine") return new Set();
+  const z = {};
+  for (const d of zustand.eintraege) if (wirksam(d, e)) z[d.nr] = (z[d.nr] || 0) + 1;
+  return new Set(Object.keys(z).filter(k => z[k] > 1));
+}
+
+function stempelVorschau(d, e) {
+  if (d.fehler) return d.fehler;
+  if (e.seiten === "keine") return wirksam(d, e) ? "nur einbrennen" : "";
+  if (!wirksam(d, e)) return "";
+  const basis = `${e.vorsatz}${d.nr}`;
+  if (e.seiten !== "nummeriert") return basis;
+  if (d.seiten == null) return `${basis} …`;
+  if (d.seiten === 1 && e.einseitigOhneNummer) return basis;
+  return `${basis}, 1` + (d.seiten > 1 ? ` bis ${d.seiten}` : "");
+}
+
+function zelle(text, klasse) {
+  const td = document.createElement("td");
+  if (klasse) td.className = klasse;
+  if (text != null) td.textContent = text;
+  return td;
+}
+
+function tabelleZeichnen() {
+  const e = formularLesen();
+  const tb = $("zeilen");
+  tb.textContent = "";
+  const knopf = $("btn-start");
+  const grundText = e.seiten === "keine" ? "Einbrennen" : e.einbrennen ? "Einbrennen + Stempeln" : "Stempeln";
+
+  if (!zustand.eintraege.length) {
+    for (const b of B().beispiele) {
+      const tr = document.createElement("tr");
+      tr.className = "beispiel";
+      const tdA = zelle(null);
+      const m = document.createElement("span"); m.className = "marke"; m.textContent = "Beispiel"; tdA.appendChild(m);
+      tr.append(tdA, zelle(b.nr), zelle(String(b.seiten), "zahl"), zelle(stempelVorschau({ ...b, aktiv: true }, e), "stempel"), zelle(b.name, "datei"));
+      tb.appendChild(tr);
+    }
+    $("zaehler").textContent = "";
+    $("hinweis-erkennung").hidden = false;
+    knopf.textContent = grundText;
+    knopf.disabled = true;
+    return;
+  }
+
+  const dop = doppelte(e);
+  zustand.eintraege.forEach((d, i) => {
+    const tr = document.createElement("tr");
+    if (!wirksam(d, e)) tr.classList.add("aus");
+    else if (d.nr && dop.has(d.nr)) tr.classList.add("doppelt");
+
+    const tdA = zelle(null);
+    const cb = document.createElement("input");
+    cb.type = "checkbox"; cb.id = "akt-" + i;
+    cb.checked = wirksam(d, e);
+    cb.disabled = zustand.laeuft || !!d.fehler;
+    cb.setAttribute("aria-label", "Bearbeiten: " + d.name);
+    cb.addEventListener("change", () => {
+      if (cb.checked && !d.nr && formularLesen().seiten !== "keine") { cb.checked = false; $("nr-" + i).focus(); return; }
+      d.aktiv = cb.checked; zustand.doppeltBestaetigt = false; tabelleZeichnen();
+    });
+    tdA.appendChild(cb);
+
+    const tdN = zelle(null);
+    const inp = document.createElement("input");
+    inp.type = "text"; inp.className = "nr-feld"; inp.id = "nr-" + i; inp.value = d.nr || "";
+    inp.placeholder = "–"; inp.disabled = zustand.laeuft;
+    inp.setAttribute("aria-label", "Bezeichnung für " + d.name);
+    inp.addEventListener("change", () => {
+      const v = nrSauber(inp.value);
+      d.nr = v || null; d.manuell = true;
+      if (v && !d.fehler) d.aktiv = true;
+      zustand.doppeltBestaetigt = false;
+      sortiereEintraege(); tabelleZeichnen(); vzZeichnen();
+    });
+    tdN.appendChild(inp);
+
+    const tdD = zelle(d.name, "datei");
+    if (d.fehler) tdD.title = d.fehler;
+    tr.append(tdA, tdN, zelle(d.fehler ? "?" : (d.seiten ?? "…"), "zahl"), zelle(stempelVorschau(d, e), "stempel"), tdD);
+    tb.appendChild(tr);
+  });
+
+  $("hinweis-erkennung").hidden = e.seiten === "keine" || zustand.eintraege.every(d => d.nr || d.fehler);
+  const aktiv = zustand.eintraege.filter(d => wirksam(d, e)).length;
+  $("zaehler").textContent = `${zustand.eintraege.length} PDFs, ${aktiv} ausgewählt`;
+  if (!zustand.laeuft) {
+    knopf.disabled = aktiv === 0;
+    if (dop.size && !zustand.doppeltBestaetigt) {
+      statusSetzen(`Doppelt vergeben: ${[...dop].sort(vergleiche).join(", ")}. Bitte korrigieren oder trotzdem fortfahren.`, "fehler");
+      knopf.textContent = "Trotzdem fortfahren";
+    } else {
+      knopf.textContent = grundText;
+      if (!$("status").dataset.fest) statusSetzen(aktiv ? `Bereit: ${aktiv} PDFs.` : "Keine Datei ausgewählt.");
+    }
+  }
+}
+
+function statusSetzen(text, art, fest) {
+  const s = $("status");
+  s.textContent = text;
+  s.className = "status" + (art ? " " + art : "");
+  if (fest) s.dataset.fest = "1"; else delete s.dataset.fest;
+}
+function log(text) {
+  const l = $("log");
+  l.textContent += text + "\n";
+  l.scrollTop = l.scrollHeight;
+}
+
+// ---------- Dateien übernehmen ----------
+async function liesBytes(quelle) {
+  const datei = quelle.getFile ? await quelle.getFile() : quelle;
+  return new Uint8Array(await datei.arrayBuffer());
+}
+
+async function uebernehmen(liste, modus, ordner, ordnerName) {
+  liste.sort((a, b) => a.name.localeCompare(b.name, "de"));
+  zustand.eintraege = liste.map(({ name, quelle }) => ({
+    name, nr: erkenneNummer(name, zustand.recht), manuell: false, aktiv: true, seiten: null, quelle, fehler: null,
+  }));
+  zustand.modus = modus;
+  zustand.ordner = ordner || null;
+  zustand.doppeltBestaetigt = false;
+  sortiereEintraege();
+  delete $("status").dataset.fest;
+
+  const z = $("ordnerzeile");
+  z.hidden = false;
+  z.textContent = "";
+  const st = document.createElement("strong");
+  st.textContent = ordnerName || `${liste.length} ${liste.length === 1 ? "Datei" : "Dateien"}`;
+  z.append(st, document.createTextNode(modus === "ordner"
+    ? " – das Ergebnis wird direkt in einem Unterordner dieses Ordners gespeichert."
+    : " – das Ergebnis kommt als Download."));
+
+  await vzAusOrdnerLaden();
+  vzSichernSichtbar();
+  if (!liste.length) { statusSetzen("Keine PDF-Dateien gefunden.", null, true); tabelleZeichnen(); vzZeichnen(); return; }
+  tabelleZeichnen();
+  statusSetzen("Lese Seitenzahlen …");
+  try { await ladeMupdf(); }
+  catch (_) { statusSetzen("Die PDF-Engine konnte nicht geladen werden. Bitte laden Sie die Seite neu.", "fehler", true); return; }
+  for (const d of zustand.eintraege) {
+    let doc = null;
+    try {
+      doc = new mupdf.PDFDocument(await liesBytes(d.quelle));
+      if (doc.needsPassword()) { d.fehler = "passwortgeschützt"; d.aktiv = false; }
+      else d.seiten = doc.countPages();
+    } catch (_) {
+      d.fehler = "nicht lesbar"; d.aktiv = false;
+    } finally {
+      try { if (doc) doc.destroy(); } catch (_) {}
+    }
+  }
+  tabelleZeichnen();
+}
+
+async function ordnerLesen(handle) {
+  const liste = [];
+  for await (const [name, h] of handle.entries()) {
+    if (h.kind === "file" && /\.pdf$/i.test(name)) liste.push({ name, quelle: h });
+  }
+  return liste;
+}
+
+async function ordnerWaehlen() {
+  if (!window.showDirectoryPicker) { $("in-ordner").click(); return; }
+  let ordner;
+  try {
+    ordner = await window.showDirectoryPicker({ id: "beilagenstempler", mode: "readwrite" });
+  } catch (err) {
+    if (err && err.name === "AbortError") return;
+    $("in-ordner").click();
+    return;
+  }
+  await uebernehmen(await ordnerLesen(ordner), "ordner", ordner, ordner.name);
+}
+
+function dateienAusInput(files, nurOberste) {
+  const liste = [];
+  for (const f of files) {
+    if (!/\.pdf$/i.test(f.name)) continue;
+    if (nurOberste && f.webkitRelativePath && f.webkitRelativePath.split("/").length > 2) continue;
+    liste.push({ name: f.name, quelle: f });
+  }
+  return liste;
+}
+
+// Schreibrecht für einen Ordner: beim Ordner-Dialog schon erteilt, beim Hineinziehen fragt der Browser einmal nach
+async function ordnerSchreibrecht(fragen) {
+  const h = zustand.ordner;
+  if (!h) return false;
+  try {
+    if (!h.queryPermission) return true;
+    if (await h.queryPermission({ mode: "readwrite" }) === "granted") return true;
+    if (!fragen || !h.requestPermission) return false;
+    return (await h.requestPermission({ mode: "readwrite" })) === "granted";
+  } catch (_) {
+    return false;
+  }
+}
+
+async function inOrdnerSchreiben(ordner, name, inhalt) {
+  const fh = await ordner.getFileHandle(name, { create: true });
+  const w = await fh.createWritable();
+  await w.write(inhalt);
+  await w.close();
+}
+
+function herunterladen(inhalt, name, typ) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(inhalt instanceof Blob ? inhalt : new Blob([inhalt], { type: typ }));
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+// ---------- Stempeln ----------
+async function starten() {
+  if (zustand.laeuft) return;
+  const e = formularLesen();
+  if (!e.zielordner || /[\\/:*?"<>|]/.test(e.zielordner) || /^\.+$/.test(e.zielordner)) {
+    statusSetzen("Bitte einen gültigen Namen für den Unterordner angeben.", "fehler", true); return;
+  }
+  const auftraege = zustand.eintraege.filter(d => wirksam(d, e));
+  if (!auftraege.length) return;
+  if (doppelte(e).size) zustand.doppeltBestaetigt = true;
+
+  // zuerst (solange der Klick als Nutzeraktion gilt) das Schreibrecht klären
+  const schreiben = zustand.modus === "ordner" && await ordnerSchreibrecht(true);
+
+  zustand.laeuft = true;
+  $("btn-start").disabled = true;
+  $("btn-ordner").disabled = true;
+  tabelleZeichnen();
+  $("log").textContent = "";
+  $("balken").style.width = "0";
+
+  let schriftBytes = null;
+  try {
+    await ladeMupdf();
+    if (e.seiten !== "keine") schriftBytes = await ladeDatei(schriftPfad(e));
+  } catch (_) {
+    statusSetzen("Die PDF-Engine oder die Schrift konnte nicht geladen werden. Bitte laden Sie die Seite neu.", "fehler", true);
+    fertig(); return;
+  }
+
+  let zielOrdner = null;
+  if (schreiben) {
+    try { zielOrdner = await zustand.ordner.getDirectoryHandle(e.zielordner, { create: true }); }
+    catch (err) { log(`Kein Schreibzugriff auf den Ordner (${err.message || err}), Ergebnis kommt als Download.`); }
+  }
+  const ergebnisse = [];
+
+  let ok = 0, fehler = 0;
+  for (let i = 0; i < auftraege.length; i++) {
+    const d = auftraege[i];
+    statusSetzen(`Bearbeite ${i + 1} von ${auftraege.length}: ${d.name}`);
+    await new Promise(r => setTimeout(r, 0));
+    try {
+      const r = bearbeitePdf(mupdf, await liesBytes(d.quelle), d.nr, e, schriftBytes);
+      if (zielOrdner) await inOrdnerSchreiben(zielOrdner, d.name, r.bytes);
+      else ergebnisse.push({ name: d.name, bytes: r.bytes });
+      ok++;
+      const was = e.seiten === "keine" ? "eingebrannt" : `${e.vorsatz}${d.nr}`;
+      log(`${was.padEnd(18)} ${String(r.seiten).padStart(3)} S.${r.annots ? `, ${r.annots} Kommentare eingebrannt` : ""}   ${d.name}`);
+    } catch (err) {
+      fehler++;
+      log(`FEHLER  ${d.name}: ${err.message || err}`);
+    }
+    $("balken").style.width = `${((i + 1) / auftraege.length) * 100}%`;
+  }
+
+  let wo = `im Unterordner „${e.zielordner}“ gespeichert`;
+  if (!zielOrdner && ergebnisse.length === 1) {
+    herunterladen(ergebnisse[0].bytes, ergebnisse[0].name, "application/pdf");
+    wo = "heruntergeladen";
+  } else if (!zielOrdner && ergebnisse.length) {
+    statusSetzen("Erstelle ZIP-Datei …");
+    const zip = new JSZip();
+    for (const r of ergebnisse) zip.file(r.name, r.bytes);
+    herunterladen(await zip.generateAsync({ type: "blob" }), `${e.zielordner}.zip`, "application/zip");
+    wo = `als ${e.zielordner}.zip heruntergeladen`;
+  }
+  ergebnisse.length = 0;
+
+  if (fehler) $("protokoll").open = true;
+  statusSetzen(`Fertig: ${ok} PDFs ${wo}${fehler ? `, ${fehler} Fehler (siehe Protokoll)` : ""}.`, fehler ? "fehler" : "ok", true);
+  fertig();
+}
+
+function fertig() {
+  zustand.laeuft = false;
+  $("btn-ordner").disabled = false;
+  tabelleZeichnen();
+}
+
+// ---------- Beilagen- bzw. Anlagenverzeichnis ----------
+function vzArtTexte() {
+  const b = B();
+  const gegner = zustand.vz.art === "gegner";
+  $("h-vz").textContent = gegner ? "Verzeichnis Gegenseite (intern)" : b.verzeichnis;
+  $("vz-zeichen-label").textContent = gegner ? b.intern : "Unser Zeichen";
+  $("vz-neu-label").textContent = gegner ? "„Vorgelegt mit“ für neue Zeilen" : `„Vorgelegt mit“ für neue ${b.mehrzahl}`;
+  const sichern = zustand.modus === "ordner"
+    ? `Weil Sie einen Ordner gewählt haben, wird die Liste dort als ${gegner ? b.gegnerDatei : b.vzDatei} gespeichert und beim nächsten Mal wieder geladen.`
+    : "Sichern Sie die Liste mit „Liste herunterladen“ und laden Sie sie beim nächsten Schriftsatz wieder. Mit „Ordner wählen“ (Edge, Chrome) geschieht das automatisch im Ordner.";
+  $("vz-hinweis").textContent = gegner
+    ? `Für das Verzeichnis der Gegenseite braucht es keine PDFs: Zeilen mit „+ Zeile“ oder als Bereich anlegen (z.B. ${b.bereichBeispiel}) und ausfüllen. ${sichern}`
+    : `Der Inhalt wird aus dem Dateinamen vorgeschlagen und lässt sich direkt in der Tabelle ändern. Beim nächsten Schriftsatz kommen nur die neuen ${b.mehrzahl} dazu. ${sichern}`;
+}
+
+function vzArtSetzen(art) {
+  zustand.vz.art = art === "gegner" ? "gegner" : "eigen";
+  const gegner = zustand.vz.art === "gegner";
+  $("vz-karte").classList.toggle("vz-gegner", gegner);
+  $(gegner ? "vz-art-gegner" : "vz-art-eigen").checked = true;
+  vzArtTexte();
+  vzSichernSichtbar();
+  vzStatus("");
+  vzKopfMerken();
+  vzZeichnen();
+}
+
+function vzSichernSichtbar() {
+  $("vz-sichern").hidden = zustand.modus === "ordner" || (zustand.vz.art === "eigen" && !zustand.eintraege.length && !zustand.vz.gespeichert.size);
+}
+
+function buchstabenZuZahl(s) { let n = 0; for (const c of s) n = n * 26 + (c.charCodeAt(0) - 64); return n; }
+function zahlZuBuchstaben(n) { let s = ""; while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); } return s; }
+function gegnerSortiert() { return [...zustand.vz.gegner].sort((a, b) => vergleiche(a.nr || null, b.nr || null)); }
+
+function naechsteNr() {
+  const mitNr = gegnerSortiert().filter(e => e.nr);
+  if (!mitNr.length) return zustand.recht === "at" ? "1" : "";
+  const letzte = mitNr[mitNr.length - 1].nr;
+  let m;
+  if (/^\d+$/.test(letzte)) return String(parseInt(letzte, 10) + 1);
+  if ((m = /^([A-Z]{1,3}) (\d+)$/.exec(letzte))) return `${m[1]} ${parseInt(m[2], 10) + 1}`;
+  if (/^[A-Z]{1,2}$/.test(letzte)) return zahlZuBuchstaben(buchstabenZuZahl(letzte) + 1);
+  return "";
+}
+
+function beispielZeilen(liste, mitVorgelegt) {
+  const tb = $("vz-zeilen");
+  const vm = $("vz-neu").value.trim();
+  for (const b of liste) {
+    const tr = document.createElement("tr"); tr.className = "beispiel";
+    const tdM = zelle(null);
+    const m = document.createElement("span"); m.className = "marke"; m.textContent = "Beispiel"; tdM.appendChild(m);
+    tr.append(zelle(B().anzeige(b.nr)), zelle(b.inhalt), zelle(mitVorgelegt ? vm : ""), tdM);
+    tb.appendChild(tr);
+  }
+  $("vz-zaehler").textContent = "";
+  $("vz-start").disabled = true;
+}
+
+function gegnerZeichnen() {
+  const tb = $("vz-zeilen");
+  tb.textContent = "";
+  zustand.vz.gegner = gegnerSortiert();
+  if (!zustand.vz.gegner.length) { beispielZeilen(B().gegnerBeispiele, true); return; }
+  const z = {};
+  for (const e of zustand.vz.gegner) if (e.nr) z[e.nr] = (z[e.nr] || 0) + 1;
+  zustand.vz.gegner.forEach((e, i) => {
+    const tr = document.createElement("tr");
+    if (e.nr && z[e.nr] > 1) tr.classList.add("doppelt");
+    const feld = (name, label, extra) => {
+      const inp = document.createElement("input");
+      inp.type = "text"; inp.className = "vz-feld" + (extra ? " " + extra : ""); inp.id = `vzg-${name}-${i}`;
+      inp.value = name === "nr" ? (e.nr ? B().anzeige(e.nr) : "") : (e[name] ?? "");
+      inp.setAttribute("aria-label", `${label}, Zeile ${i + 1}`);
+      if (name === "nr") inp.placeholder = B().gegnerPlatzhalter;
+      inp.addEventListener("change", () => {
+        if (name === "nr") { e.nr = nrSauber(inp.value); vzAutoSpeichern(); vzZeichnen(); }
+        else { e[name] = inp.value.trim(); vzAutoSpeichern(); }
+      });
+      const td = document.createElement("td"); td.appendChild(inp); return td;
+    };
+    const tdS = zelle(null);
+    const x = document.createElement("button"); x.type = "button"; x.className = "weg"; x.textContent = "×";
+    x.title = "Zeile entfernen"; x.setAttribute("aria-label", `Zeile ${i + 1} entfernen`);
+    x.addEventListener("click", () => { zustand.vz.gegner.splice(i, 1); vzAutoSpeichern(); vzZeichnen(); });
+    tdS.appendChild(x);
+    tr.append(feld("nr", "Bezeichnung", "nr"), feld("inhalt", "Inhalt"), feld("vorgelegtMit", "Vorgelegt mit"), tdS);
+    tb.appendChild(tr);
+  });
+  const doppelt = Object.keys(z).filter(k => z[k] > 1);
+  $("vz-zaehler").textContent = `${zustand.vz.gegner.filter(e => e.nr).length} ${B().mehrzahl}` +
+    (doppelt.length ? `, doppelt: ${doppelt.map(d => B().anzeige(d)).join(", ")}` : "");
+  $("vz-start").disabled = !zustand.vz.gegner.some(e => e.nr);
+}
+
+function gegnerZeileNeu() {
+  const nr = naechsteNr();
+  zustand.vz.gegner.push({ nr, inhalt: "", vorgelegtMit: $("vz-neu").value.trim() });
+  vzAutoSpeichern(); vzZeichnen();
+  const idx = zustand.vz.gegner.findIndex(e => e.nr === nr && !e.inhalt);
+  const ziel = $(`vzg-${nr ? "inhalt" : "nr"}-${idx >= 0 ? idx : zustand.vz.gegner.length - 1}`);
+  if (ziel) ziel.focus();
+}
+
+function bereichFolge(vonRoh, bisRoh) {
+  const von = nrSauber(vonRoh).toUpperCase(), bis = nrSauber(bisRoh).toUpperCase();
+  const folge = [];
+  let m, n;
+  if (/^\d+$/.test(von) && /^\d+$/.test(bis)) {
+    for (let i = parseInt(von, 10); i <= parseInt(bis, 10) && folge.length <= 300; i++) folge.push(String(i));
+  } else if ((m = /^([A-Z]{1,3}) ?(\d{1,4})$/.exec(von)) && (n = /^(?:([A-Z]{1,3}) ?)?(\d{1,4})$/.exec(bis)) && (!n[1] || n[1] === m[1])) {
+    for (let i = parseInt(m[2], 10); i <= parseInt(n[2], 10) && folge.length <= 300; i++) folge.push(`${m[1]} ${i}`);
+  } else if (/^[A-Z]{1,2}$/.test(von) && /^[A-Z]{1,2}$/.test(bis)) {
+    for (let i = buchstabenZuZahl(von); i <= buchstabenZuZahl(bis) && folge.length <= 300; i++) folge.push(zahlZuBuchstaben(i));
+  }
+  return folge.length > 300 ? [] : folge;
+}
+
+function gegnerBereich() {
+  const folge = bereichFolge($("vz-von").value, $("vz-bis").value);
+  if (!folge.length) { vzStatus(B().bereichFehler, "fehler"); return; }
+  const vorhanden = new Set(zustand.vz.gegner.map(e => e.nr));
+  const vm = $("vz-neu").value.trim();
+  let neu = 0;
+  for (const nr of folge) if (!vorhanden.has(nr)) { zustand.vz.gegner.push({ nr, inhalt: "", vorgelegtMit: vm }); neu++; }
+  vzStatus(neu ? `${neu} Zeilen angelegt.` : "Alle Zeilen in diesem Bereich gibt es schon.", neu ? "ok" : null);
+  vzAutoSpeichern(); vzZeichnen();
+}
+
+function vzKopfLesen() {
+  return {
+    gericht: $("vz-gericht").value, gz: $("vz-gz").value.trim(), zeichen: $("vz-zeichen").value.trim(),
+    ort: $("vz-ort").value.trim(), datum: $("vz-datum").value.trim(), untertitel: $("vz-untertitel").value.trim(),
+  };
+}
+function vzKopfSetzen(k) {
+  for (const [id, f] of [["vz-gericht", "gericht"], ["vz-gz", "gz"], ["vz-zeichen", "zeichen"], ["vz-ort", "ort"], ["vz-untertitel", "untertitel"]]) {
+    if (k[f] != null) $(id).value = k[f];
+  }
+}
+// Gericht, Ort und Untertitel je Rechtsraum (nur mit Zustimmung dauerhaft im Browser)
+function vzKopfMerken() {
+  const k = vzKopfLesen();
+  zustand.vz.kopf[zustand.recht] = { gericht: k.gericht, ort: k.ort, untertitel: k.untertitel };
+  lsSchreiben(S.vz, { art: zustand.vz.art, kopf: zustand.vz.kopf });
+}
+
+function vzDateien() {
+  return zustand.eintraege.filter(d => d.nr).map(d => ({ name: d.name, nr: d.nr }));
+}
+function vzListe() {
+  return verzeichnisListe(zustand.vz.gespeichert, vzDateien(), $("vz-neu").value.trim(), zustand.recht)
+    .map(e => ({ ...e, neu: !zustand.vz.bekannt.has(e.nr) }));
+}
+
+function vzZeichnen() {
+  if (zustand.vz.art === "gegner") { gegnerZeichnen(); return; }
+  const tb = $("vz-zeilen");
+  const liste = vzListe();
+  tb.textContent = "";
+  vzSichernSichtbar();
+  if (!liste.length) { beispielZeilen(B().vzBeispiele, true); return; }
+  liste.forEach((e, i) => {
+    const tr = document.createElement("tr");
+    if (e.datei) tr.title = e.datei;
+    const feld = (wert, name, label) => {
+      const inp = document.createElement("input");
+      inp.type = "text"; inp.className = "vz-feld"; inp.value = wert ?? ""; inp.id = `vz-${name}-${i}`;
+      inp.setAttribute("aria-label", `${label} für ${B().anzeige(e.nr)}`);
+      inp.addEventListener("change", () => {
+        const alt = zustand.vz.gespeichert.get(e.nr) || { nr: e.nr, inhalt: null, vorgelegtMit: null, datei: e.datei };
+        alt[name] = inp.value.trim();
+        zustand.vz.gespeichert.set(e.nr, alt);
+        vzAutoSpeichern();
+      });
+      const td = document.createElement("td"); td.appendChild(inp); return td;
+    };
+    const tdS = zelle(null);
+    const box = document.createElement("span"); box.className = "vz-status"; tdS.appendChild(box);
+    if (!e.imOrdner) {
+      const c = document.createElement("span"); c.className = "chip fern"; c.textContent = "nicht da"; c.title = "In der Liste, aber keine passende PDF"; box.appendChild(c);
+      const x = document.createElement("button"); x.type = "button"; x.className = "weg"; x.textContent = "×";
+      x.title = "Aus dem Verzeichnis entfernen"; x.setAttribute("aria-label", `${B().anzeige(e.nr)} aus dem Verzeichnis entfernen`);
+      x.addEventListener("click", () => { zustand.vz.gespeichert.delete(e.nr); zustand.vz.bekannt.delete(e.nr); vzAutoSpeichern(); vzZeichnen(); });
+      box.appendChild(x);
+    } else if (e.neu && zustand.vz.bekannt.size) {
+      const c = document.createElement("span"); c.className = "chip neu"; c.textContent = "neu"; box.appendChild(c);
+    }
+    tr.append(zelle(B().anzeige(e.nr)), feld(e.inhalt, "inhalt", "Inhalt"), feld(e.vorgelegtMit, "vorgelegtMit", "Vorgelegt mit"), tdS);
+    tb.appendChild(tr);
+  });
+  const neu = zustand.vz.bekannt.size ? liste.filter(e => e.neu && e.imOrdner).length : 0;
+  $("vz-zaehler").textContent = `${liste.length} ${B().mehrzahl}` + (neu ? `, ${neu} neu` : "");
+  $("vz-start").disabled = false;
+}
+
+function listenKopf() {
+  return { programm: APP_NAME, version: 1, recht: zustand.recht, gespeichert: new Date().toISOString() };
+}
+function gegnerDaten() {
+  const k = vzKopfLesen();
+  return { ...listenKopf(), art: "gegner", kopf: { gz: k.gz, zeichen: k.zeichen },
+           eintraege: gegnerSortiert().map(({ nr, inhalt, vorgelegtMit }) => ({ nr, inhalt, vorgelegtMit })) };
+}
+function vzDatenFuerDatei(alle) {
+  const k = vzKopfLesen();
+  // alle = ganze Liste festschreiben (beim Erstellen); sonst nur Änderungen sichern, neue bleiben "neu"
+  const eintraege = alle
+    ? vzListe().map(({ nr, inhalt, vorgelegtMit, datei }) => ({ nr, inhalt, vorgelegtMit, datei, erfasst: true }))
+    : [...zustand.vz.gespeichert.values()].sort((a, b) => vergleiche(a.nr, b.nr))
+        .map(e => ({ ...e, erfasst: zustand.vz.bekannt.has(e.nr) }));
+  return { ...listenKopf(), art: "eigen",
+           kopf: { gericht: k.gericht, gz: k.gz, zeichen: k.zeichen, ort: k.ort, untertitel: k.untertitel }, eintraege };
+}
+
+function vzAutoSpeichern() {
+  vzKopfMerken();
+  if (zustand.modus !== "ordner") return;
+  clearTimeout(zustand.vz.speicherTimer);
+  zustand.vz.speicherTimer = setTimeout(async () => {
+    if (!await ordnerSchreibrecht(false)) return;
+    try {
+      if (zustand.vz.art === "gegner") await inOrdnerSchreiben(zustand.ordner, B().gegnerDatei, JSON.stringify(gegnerDaten(), null, 2));
+      else await inOrdnerSchreiben(zustand.ordner, B().vzDatei, JSON.stringify(vzDatenFuerDatei(false), null, 2));
+    } catch (err) { vzStatus("Die Liste konnte nicht im Ordner gespeichert werden: " + (err.message || err), "fehler"); }
+  }, 700);
+}
+
+function vzStatus(text, art) {
+  const s = $("vz-status");
+  s.textContent = text || "";
+  s.className = "status voll" + (art ? " " + art : "");
+}
+
+function vzUebernehmen(daten, quelle, umschalten) {
+  if (!daten || !Array.isArray(daten.eintraege)) throw new Error("keine gültige Verzeichnis-Liste");
+  if ((daten.recht === "at" || daten.recht === "de") && daten.recht !== zustand.recht) rechtSetzen(daten.recht);
+  const kopf = daten.kopf && typeof daten.kopf === "object" ? daten.kopf : {};
+  const text = v => (typeof v === "string" ? v : "");
+  if (daten.art === "gegner") {
+    zustand.vz.gegner = daten.eintraege.filter(e => e && typeof e === "object")
+      .map(e => ({ nr: nrSauber(e.nr), inhalt: text(e.inhalt), vorgelegtMit: text(e.vorgelegtMit) }));
+    if (kopf.gz && !$("vz-gz").value) $("vz-gz").value = text(kopf.gz);
+    if (kopf.zeichen && !$("vz-zeichen").value) $("vz-zeichen").value = text(kopf.zeichen);
+    if (umschalten !== false) vzArtSetzen("gegner"); else vzZeichnen();
+    vzStatus(`Liste der Gegenseite mit ${zustand.vz.gegner.length} Einträgen ${quelle}.`, "ok");
+    return;
+  }
+  if (umschalten !== false && zustand.vz.art !== "eigen") vzArtSetzen("eigen");
+  zustand.vz.gespeichert = new Map();
+  for (const e of daten.eintraege) {
+    if (!e || !e.nr) continue;
+    const nr = nrSauber(e.nr);
+    zustand.vz.gespeichert.set(nr, { nr, inhalt: e.inhalt == null ? null : text(e.inhalt), vorgelegtMit: e.vorgelegtMit == null ? null : text(e.vorgelegtMit), datei: text(e.datei) });
+  }
+  zustand.vz.bekannt = new Set(daten.eintraege.filter(e => e && e.nr && e.erfasst !== false).map(e => nrSauber(e.nr)));
+  const k = {};
+  for (const f of ["gericht", "gz", "zeichen", "ort", "untertitel"]) if (typeof kopf[f] === "string") k[f] = kopf[f];
+  vzKopfSetzen(k);
+  vzZeichnen();
+  vzStatus(`Liste mit ${zustand.vz.bekannt.size} Einträgen ${quelle}.`, "ok");
+}
+
+async function vzAusOrdnerLaden() {
+  // Nur bei einem gewählten Ordner gehört die Liste zum Ordner; sonst bleibt eine geladene Liste erhalten
+  if (!zustand.ordner) { vzZeichnen(); return; }
+  zustand.vz.gespeichert = new Map(); zustand.vz.bekannt = new Set(); zustand.vz.gegner = [];
+  vzStatus("");
+  const meldungen = [];
+  const namen = [
+    [BEGRIFFE[zustand.recht].vzDatei, "eigen"], [BEGRIFFE[zustand.recht].gegnerDatei, "gegner"],
+  ];
+  const andere = zustand.recht === "at" ? "de" : "at";
+  namen.push([BEGRIFFE[andere].vzDatei, "eigen"], [BEGRIFFE[andere].gegnerDatei, "gegner"]);
+  const gefunden = new Set();
+  for (const [datei, art] of namen) {
+    if (gefunden.has(art)) continue;
+    try {
+      const fh = await zustand.ordner.getFileHandle(datei);
+      const daten = JSON.parse(await (await fh.getFile()).text());
+      daten.art = art;
+      vzUebernehmen(daten, "geladen", false);
+      gefunden.add(art);
+      meldungen.push(art === "gegner" ? `Liste der Gegenseite (${zustand.vz.gegner.length})` : `eigene Liste (${zustand.vz.bekannt.size})`);
+    } catch (err) {
+      if (err && err.name !== "NotFoundError") meldungen.push(`${datei} ist nicht lesbar`);
+    }
+  }
+  vzZeichnen();
+  if (meldungen.length) vzStatus("Aus dem Ordner geladen: " + meldungen.join(", ") + ".", "ok");
+}
+
+async function wordSpeichern(bytes, name, listenName, listenDaten) {
+  if (zustand.modus === "ordner" && await ordnerSchreibrecht(true)) {
+    try { await inOrdnerSchreiben(zustand.ordner, name, bytes); }
+    catch (err) { throw new Error(`${name} lässt sich nicht speichern. Ist die Datei gerade in Word geöffnet? (${err.message || err})`); }
+    await inOrdnerSchreiben(zustand.ordner, listenName, JSON.stringify(listenDaten, null, 2));
+    return "im Ordner gespeichert, Liste aktualisiert";
+  }
+  herunterladen(bytes, name, DOCX_TYP);
+  return "heruntergeladen. Für das nächste Mal: „Liste herunterladen“";
+}
+
+async function vzErstellen() {
+  const gegner = zustand.vz.art === "gegner";
+  const b = B();
+  const liste = gegner ? gegnerSortiert().filter(e => e.nr) : vzListe();
+  if (!liste.length) return;
+  $("vz-start").disabled = true;
+  vzStatus("Erstelle Word-Datei …");
+  try {
+    const k = vzKopfLesen();
+    const gz = k.gz ? `${b.gzKurz}: ${k.gz}` : "";
+    let bytes, name, wo;
+    if (gegner) {
+      const werte = { GZ: gz, INTERN: k.zeichen ? `${b.intern}: ${k.zeichen}` : "" };
+      bytes = await erstelleVerzeichnisDocx(JSZip, await ladeDatei("vorlagen/gegner.docx"), werte, liste, RECHTSRAUM[zustand.recht].nrVorsatzVerzeichnis);
+      name = `Verzeichnis_Gegenseite_${heuteIso()}.docx`;
+      wo = await wordSpeichern(bytes, name, b.gegnerDatei, gegnerDaten());
+    } else {
+      const werte = {
+        ORT_DATUM: k.ort ? `${k.ort}${b.ortVerbinder}${k.datum}` : k.datum,
+        GERICHT: k.gericht, GZ: gz, ZEICHEN: k.zeichen ? `Unser Zeichen: ${k.zeichen}` : "",
+        TITEL: b.verzeichnis, UNTERTITEL: k.untertitel,
+      };
+      bytes = await erstelleVerzeichnisDocx(JSZip, await ladeDatei("vorlagen/verzeichnis.docx"), werte, liste, RECHTSRAUM[zustand.recht].nrVorsatzVerzeichnis);
+      name = `${b.verzeichnis}_${heuteIso()}.docx`;
+      const daten = vzDatenFuerDatei(true);
+      wo = await wordSpeichern(bytes, name, b.vzDatei, daten);
+      zustand.vz.gespeichert = new Map(daten.eintraege.map(({ nr, inhalt, vorgelegtMit, datei }) => [nr, { nr, inhalt, vorgelegtMit, datei }]));
+      zustand.vz.bekannt = new Set(zustand.vz.gespeichert.keys());
+      vzZeichnen();
+    }
+    vzStatus(`Fertig: ${name} mit ${liste.length} Einträgen ${wo}.`, "ok");
+  } catch (err) {
+    vzStatus(err.message || String(err), "fehler");
+  } finally {
+    $("vz-start").disabled = gegner ? !zustand.vz.gegner.some(e => e.nr) : !vzListe().length;
+  }
+}
+
+// ---------- Rechtsraum wechseln ----------
+function rechtSetzen(neu, start) {
+  if (neu !== "at" && neu !== "de") return;
+  if (!start) {
+    zustand.einst[zustand.recht] = formularLesen();
+    vzKopfMerken();
+  }
+  zustand.recht = neu;
+  formularSetzen(zustand.einst[neu]);
+  const kopf = zustand.vz.kopf[neu] || {};
+  vzKopfSetzen({ gericht: kopf.gericht || "", ort: kopf.ort || "", untertitel: kopf.untertitel || "" });
+  for (const d of zustand.eintraege) if (!d.manuell) d.nr = erkenneNummer(d.name, neu);
+  sortiereEintraege();
+  begriffeSetzen();
+  if (!zustand.eintraege.length) statusSetzen(`Wählen Sie zuerst den Ordner mit den ${B().mehrzahl}.`);
+  vorschauZeichnen();
+  tabelleZeichnen();
+  vzZeichnen();
+  if (!start) einstellungenSichern();
+}
+
+// ---------- Ziehen und Ablegen ----------
+function eintragDatei(entry) { return new Promise((ok, nein) => entry.file(ok, nein)); }
+async function verzeichnisEintraege(dirEntry) {
+  const leser = dirEntry.createReader();
+  const alle = [];
+  for (;;) {
+    const teil = await new Promise((ok, nein) => leser.readEntries(ok, nein));
+    if (!teil.length) break;
+    alle.push(...teil);
+  }
+  return alle;
+}
+
+async function ablegen(handleVersprechen, entries, dateien) {
+  // Ein einzelner Ordner: Chromium liefert einen Ordnerzugriff, dann kann das Ergebnis direkt hinein
+  if (entries.length === 1 && entries[0] && entries[0].isDirectory) {
+    let handle = null;
+    try { handle = handleVersprechen[0] ? await handleVersprechen[0] : null; } catch (_) { handle = null; }
+    if (handle && handle.kind === "directory") {
+      await uebernehmen(await ordnerLesen(handle), "ordner", handle, handle.name);
+      return;
+    }
+    const liste = [];
+    for (const en of await verzeichnisEintraege(entries[0])) {
+      if (en.isFile && /\.pdf$/i.test(en.name)) liste.push({ name: en.name, quelle: await eintragDatei(en) });
+    }
+    await uebernehmen(liste, "download", null, entries[0].name);
+    return;
+  }
+  const json = dateien.find(f => /\.json$/i.test(f.name));
+  const pdfs = dateienAusInput(dateien, false);
+  if (pdfs.length) await uebernehmen(pdfs, "download", null, null);
+  if (json) {
+    try { vzUebernehmen(JSON.parse(await json.text()), "geladen"); vzAutoSpeichern(); }
+    catch (err) { vzStatus("Die Datei ist keine gültige Verzeichnis-Liste: " + (err.message || err), "fehler"); }
+  }
+}
+
+// ---------- Start ----------
+function init() {
+  document.title = `${APP_NAME} – Beilagen und Anlagen stempeln, ohne Upload`;
+  document.querySelectorAll("[data-app-name]").forEach(el => { el.textContent = APP_NAME; });
+  for (const id of ["link-quellcode", "link-quellcode2"]) if ($(id) && K.quellcode) $(id).href = K.quellcode;
+  schriftAuswahlFuellen();
+
+  zustand.merken = merkenGesetzt();
+  $("f-merken").checked = zustand.merken;
+  let recht = startRecht();
+  if (zustand.merken) {
+    const g = lsLesen(S.einst);
+    if (g) {
+      for (const r of ["at", "de"]) zustand.einst[r] = bereinigen(g[r], r);
+      if (g.recht === "at" || g.recht === "de") recht = g.recht;
+    }
+    const v = lsLesen(S.vz);
+    if (v && v.kopf) {
+      for (const r of ["at", "de"]) {
+        const k = v.kopf[r] || {};
+        zustand.vz.kopf[r] = { gericht: String(k.gericht || ""), ort: String(k.ort || ""), untertitel: String(k.untertitel || "") };
+      }
+    }
+    if (v && v.art === "gegner") zustand.vz.art = "gegner";
+  }
+
+  $("vz-datum").value = heuteText();
+  $("vz-neu").value = `Schriftsatz vom ${heuteText()}`;
+  rechtSetzen(recht, true);
+  vzArtSetzen(zustand.vz.art);
+
+  // Einstellungen
+  $("einst").addEventListener("submit", ev => ev.preventDefault());
+  $("einst").addEventListener("input", ev => {
+    if (ev.target.id === "f-merken") return;
+    abhaengigeFelder();
+    einstellungenSichern(); vorschauZeichnen(); tabelleZeichnen();
+  });
+  $("einst").addEventListener("change", ev => {
+    if (ev.target.id === "f-merken") return;
+    abhaengigeFelder();
+    einstellungenSichern(); vorschauZeichnen(); tabelleZeichnen();
+  });
+  $("f-recht-at").addEventListener("change", () => rechtSetzen("at"));
+  $("f-recht-de").addEventListener("change", () => rechtSetzen("de"));
+  $("btn-standard").addEventListener("click", () => {
+    zustand.einst[zustand.recht] = { ...VOREINSTELLUNG[zustand.recht] };
+    formularSetzen(zustand.einst[zustand.recht]);
+    einstellungenSichern(); vorschauZeichnen(); tabelleZeichnen();
+  });
+  $("f-merken").addEventListener("change", () => {
+    zustand.merken = $("f-merken").checked;
+    if (zustand.merken) {
+      try { localStorage.setItem(S.merken, "1"); } catch (_) {}
+      einstellungenSichern();
+      vzKopfMerken();
+    } else {
+      allesVergessen();
+    }
+  });
+
+  // Dateien
+  $("btn-ordner").addEventListener("click", ordnerWaehlen);
+  $("btn-dateien").addEventListener("click", () => $("in-dateien").click());
+  $("btn-start").addEventListener("click", starten);
+  $("in-dateien").addEventListener("change", ev => { uebernehmen(dateienAusInput(ev.target.files, false), "download", null, null); ev.target.value = ""; });
+  $("in-ordner").addEventListener("change", ev => {
+    const files = ev.target.files;
+    const name = files.length && files[0].webkitRelativePath ? files[0].webkitRelativePath.split("/")[0] : null;
+    uebernehmen(dateienAusInput(files, true), "download", null, name); ev.target.value = "";
+  });
+
+  const ablage = $("ablage");
+  ["dragenter", "dragover"].forEach(t => document.addEventListener(t, ev => {
+    if (!ev.dataTransfer || ![...ev.dataTransfer.types].includes("Files")) return;
+    ev.preventDefault(); ablage.classList.add("ziel");
+  }));
+  document.addEventListener("dragleave", ev => { if (!ev.relatedTarget) ablage.classList.remove("ziel"); });
+  document.addEventListener("drop", ev => {
+    if (!ev.dataTransfer || ![...ev.dataTransfer.types].includes("Files")) return;
+    ev.preventDefault();
+    ablage.classList.remove("ziel");
+    if (zustand.laeuft) return;
+    const items = [...(ev.dataTransfer.items || [])].filter(i => i.kind === "file");
+    // beides muss noch während des Ereignisses abgefragt werden
+    const handles = items.map(i => (i.getAsFileSystemHandle ? i.getAsFileSystemHandle() : null));
+    const entries = items.map(i => (i.webkitGetAsEntry ? i.webkitGetAsEntry() : null));
+    ablegen(handles, entries, [...ev.dataTransfer.files]);
+  });
+
+  // Verzeichnis
+  $("vz-kopf").addEventListener("submit", ev => ev.preventDefault());
+  $("vz-kopf").addEventListener("input", ev => { if (ev.target.id === "vz-neu") vzZeichnen(); vzAutoSpeichern(); });
+  $("vz-start").addEventListener("click", vzErstellen);
+  $("vz-art-eigen").addEventListener("change", () => vzArtSetzen("eigen"));
+  $("vz-art-gegner").addEventListener("change", () => vzArtSetzen("gegner"));
+  $("vz-plus").addEventListener("click", gegnerZeileNeu);
+  $("vz-bereich").addEventListener("click", gegnerBereich);
+  ["vz-von", "vz-bis"].forEach(id => $(id).addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); gegnerBereich(); } }));
+  $("vz-laden").addEventListener("click", () => $("vz-in").click());
+  $("vz-in").addEventListener("change", async ev => {
+    const f = ev.target.files[0]; ev.target.value = "";
+    if (!f) return;
+    try { vzUebernehmen(JSON.parse(await f.text()), "geladen"); vzAutoSpeichern(); }
+    catch (err) { vzStatus("Die Datei ist keine gültige Verzeichnis-Liste: " + (err.message || err), "fehler"); }
+  });
+  $("vz-leeren").addEventListener("click", () => {
+    if (zustand.vz.art === "gegner") zustand.vz.gegner = [];
+    else { zustand.vz.gespeichert = new Map(); zustand.vz.bekannt = new Set(); }
+    vzAutoSpeichern(); vzZeichnen();
+    vzStatus("Liste geleert. Die PDFs selbst bleiben unverändert.");
+  });
+  $("vz-sichern").addEventListener("click", () => {
+    if (zustand.vz.art === "gegner") herunterladen(JSON.stringify(gegnerDaten(), null, 2), B().gegnerDatei, "application/json");
+    else herunterladen(JSON.stringify(vzDatenFuerDatei(true), null, 2), B().vzDatei, "application/json");
+  });
+
+  vorladen();
+}
+
+init();
+})();
