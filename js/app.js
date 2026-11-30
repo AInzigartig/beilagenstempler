@@ -16,7 +16,6 @@ const BEGRIFFE = {
   at: {
     einzahl: "Beilage", mehrzahl: "Beilagen", verzeichnis: "Beilagenverzeichnis",
     gzLabel: "GZ", gzKurz: "GZ", intern: "Interne GZ", ortVerbinder: ", am ",
-    vzDatei: "Beilagenverzeichnis.json", gegnerDatei: "Beilagenverzeichnis_Gegner.json",
     anzeige: nr => "./" + nr, beispielNr: "A", gegnerPlatzhalter: "./",
     gerichtPlatzhalter: "z.B. Landesgericht für Zivilrechtssachen Wien\nSchmerlingplatz 11\n1011 Wien",
     ortPlatzhalter: "z.B. Wien", gzPlatzhalter: "z.B. 11 Cg 215/24d",
@@ -44,7 +43,6 @@ const BEGRIFFE = {
   de: {
     einzahl: "Anlage", mehrzahl: "Anlagen", verzeichnis: "Anlagenverzeichnis",
     gzLabel: "Aktenzeichen", gzKurz: "Az.", intern: "Internes Zeichen", ortVerbinder: ", den ",
-    vzDatei: "Anlagenverzeichnis.json", gegnerDatei: "Anlagenverzeichnis_Gegner.json",
     anzeige: nr => nr, beispielNr: "K 1", gegnerPlatzhalter: "B 1",
     gerichtPlatzhalter: "z.B. Landgericht München I\nPrielmayerstraße 7\n80335 München",
     ortPlatzhalter: "z.B. München", gzPlatzhalter: "z.B. 12 O 345/26",
@@ -127,7 +125,7 @@ const zustand = {
   quelleGewaehlt: false, // Ordner oder Dateien gewählt (auch wenn keine PDF dabei war)
   ansicht: null,         // "leer", "geladen" oder "fertig"
   vz: {
-    art: "eigen", gespeichert: new Map(), bekannt: new Set(), gegner: [], speicherTimer: null,
+    art: "eigen", gespeichert: new Map(), bekannt: new Set(), gegner: [], quelle: null, quelleGegner: null,
     kopf: { at: { gericht: "", ort: "", untertitel: "" }, de: { gericht: "", ort: "", untertitel: "" } },
   },
 };
@@ -312,7 +310,6 @@ function neuBeginnen() {
   statusSetzen("");
   hinweisWeg();
   tabelleZeichnen();
-  vzSichernSichtbar();
   vzZeichnen();
   ansichtSetzen(true);
 }
@@ -535,6 +532,8 @@ function sortiereEintraege() {
 function wirksam(d, e) {
   // bereits gestempelte Dateien sind beim Stempeln abgewählt, beim reinen Einbrennen nicht (bis man selbst wählt)
   if (d.gestempeltAus && e.seiten !== "keine") return false;
+  // PDFs früherer Schriftsätze bzw. schon im geöffneten Verzeichnis: nicht vorausgewählt (bis man selbst wählt)
+  if (d.frueherAus) return false;
   return d.aktiv && !d.fehler && (e.seiten === "keine" || !!d.nr);
 }
 
@@ -610,7 +609,7 @@ function zeileBauen(d, e, i, namen) {
   cb.setAttribute("aria-label", `${d.name} ${e.seiten === "keine" ? "einbrennen" : "stempeln"}`);
   cb.addEventListener("change", () => {
     if (cb.checked && !d.nr && formularLesen().seiten !== "keine") { cb.checked = false; $("nr-" + i).focus(); return; }
-    d.aktiv = cb.checked; d.gestempeltAus = false; zustand.doppeltBestaetigt = false; tabelleZeichnen();
+    d.aktiv = cb.checked; d.gestempeltAus = false; d.frueherAus = false; d.vonHand = true; zustand.doppeltBestaetigt = false; tabelleZeichnen();
     const neu = $("akt-" + zustand.eintraege.indexOf(d)); if (neu) neu.focus();
   });
   wahl.appendChild(cb);
@@ -645,6 +644,7 @@ function zeileBauen(d, e, i, namen) {
     z.appendChild(el("span", "stempeltext", st));
     info.appendChild(z);
   }
+  if (d.schriftsatz) info.appendChild(el("span", "dz-schriftsatz", `Schriftsatz: ${d.schriftsatz}`));
   if (namen.has(d)) {
     const nn = el("span", "neuer-name", "→ " + namen.get(d));
     nn.title = "Name der gestempelten Datei";
@@ -761,12 +761,20 @@ function zhAufbauen(zh, d, e, i) {
   const warn = zeilenWarnungen(d, e2, dop);
   const anzeige = d.nr ? B().anzeige(d.nr) : "";
 
+  if (d.frueher) {
+    const c = chip("info", d.frueher);
+    if (d.frueherAus) zeile(c, aktion(e.seiten === "keine" ? "trotzdem einbrennen" : "trotzdem stempeln", "frueher-" + i, `${d.name} trotzdem ${e.seiten === "keine" ? "einbrennen" : "stempeln"}`, () => {
+      d.frueherAus = false; d.vonHand = true; d.aktiv = true; zustand.doppeltBestaetigt = false; tabelleZeichnen();
+      const k = $("akt-" + zustand.eintraege.indexOf(d)); if (k) k.focus();
+    }));
+    else zeile(c);
+  }
   if (d.gestempelt) {
     const titel = `Auf Seite 1 steht schon „${d.gestempelt}“ (oben auf der Seite oder als Stempel-Kommentar).`;
     if (warn.includes("gestempelt")) {
       const c = chip("warn", "bereits gestempelt?"); c.classList.add("gestempelt"); c.title = titel;
       zeile(c, aktion("trotzdem stempeln", "trotzdem-" + i, `${d.name} trotzdem stempeln`, () => {
-        d.gestempeltAus = false; d.aktiv = true; zustand.doppeltBestaetigt = false; tabelleZeichnen();
+        d.gestempeltAus = false; d.frueherAus = false; d.vonHand = true; d.aktiv = true; zustand.doppeltBestaetigt = false; tabelleZeichnen();
         const k = $("akt-" + zustand.eintraege.indexOf(d)); if (k) k.focus();
       }));
     } else {
@@ -811,7 +819,7 @@ function zaehlerSetzen(e) {
   const bereit = zustand.eintraege.filter(d => wirksam(d, e)).length;
   const warn = zustand.eintraege.filter(d => zeilenWarnungen(d, e, dop).length).length;
   const weg = zustand.eintraege.filter(d => d.fehler).length;
-  const aus = zustand.eintraege.filter(d => !d.fehler && !d.aktiv && !d.gestempeltAus).length;
+  const aus = zustand.eintraege.filter(d => !d.fehler && d.seiten != null && !wirksam(d, e) && !zeilenWarnungen(d, e, dop).length).length;
   const lesen = zustand.eintraege.filter(d => !d.fehler && d.seiten == null).length;
   const teile = [`${bereit} bereit`];
   if (warn) teile.push(`${warn} ${warn === 1 ? "Warnung" : "Warnungen"}`);
@@ -1000,9 +1008,20 @@ function log(text) {
 async function uebernehmen(liste, modus, ordner, ordnerName) {
   liste.sort((a, b) => a.name.localeCompare(b.name, "de"));
   for (const d of zustand.eintraege) vbFreigeben(d);
-  zustand.eintraege = liste.map(({ name, quelle }) => ({
-    name, nr: erkenneNummer(name, zustand.recht), manuell: false, aktiv: true, seiten: null, quelle, fehler: null,
-  }));
+  // Unterordner = Schriftsätze, nach Datum bzw. Name; vorausgewählt ist nur der neueste (und lose PDFs im Ordner)
+  const ordnerSchriftsatz = new Map();
+  for (const x of liste) if (x.unterordner && !ordnerSchriftsatz.has(x.unterordner)) ordnerSchriftsatz.set(x.unterordner, schriftsatzAusOrdner(x.unterordner));
+  const neuester = [...ordnerSchriftsatz.entries()].sort((a, b) => (a[1].schluessel < b[1].schluessel ? -1 : a[1].schluessel > b[1].schluessel ? 1 : 0)).map(x => x[0]).pop();
+  zustand.eintraege = liste.map(({ name, quelle, unterordner }) => {
+    const ss = unterordner ? ordnerSchriftsatz.get(unterordner) : null;
+    const frueher = !!unterordner && unterordner !== neuester;
+    return {
+      name, nr: erkenneNummer(name, zustand.recht), manuell: false, aktiv: true, seiten: null, quelle, fehler: null,
+      unterordner: unterordner || null, schriftsatz: ss ? ss.text : null,
+      frueher: frueher ? "früherer Schriftsatz" : null, frueherAus: frueher,
+    };
+  });
+  imVerzeichnisMarkieren();
   zustand.modus = modus;
   zustand.ordner = ordner || null;
   zustand.doppeltBestaetigt = false;
@@ -1024,10 +1043,15 @@ async function uebernehmen(liste, modus, ordner, ordnerName) {
   z.append(st, document.createTextNode(modus === "ordner"
     ? " – das Ergebnis wird direkt in einem Unterordner dieses Ordners gespeichert."
     : " – das Ergebnis kommt als Download."));
+  if (ordnerSchriftsatz.size > 1) {
+    z.append(` ${ordnerSchriftsatz.size} Schriftsatz-Ordner erkannt, neuester: „${ordnerSchriftsatz.get(neuester).text}“. PDFs früherer Schriftsätze sind nicht vorausgewählt.`);
+  } else if (ordnerSchriftsatz.size === 1) {
+    z.append(` Schriftsatz-Ordner „${ordnerSchriftsatz.get(neuester).text}“ erkannt.`);
+  }
+  quelleZeileSetzen();
 
-  await vzAusOrdnerLaden();
-  vzSichernSichtbar();
-  if (!liste.length) { statusSetzen("Keine PDF-Dateien gefunden.", null, true); tabelleZeichnen(); vzZeichnen(); return; }
+  vzZeichnen();
+  if (!liste.length) { statusSetzen("Keine PDF-Dateien gefunden.", null, true); tabelleZeichnen(); return; }
   tabelleZeichnen();
   // Die Zeilen stehen sofort da; die Dateien warten in der Warteschlange, bis die PDF-Engine bereit ist.
   const liste0 = zustand.eintraege;
@@ -1083,12 +1107,26 @@ function tabelleNeuWennRuhig() {
   }
 }
 
+// Ordner lesen: PDFs oben und in Unterordnern (je ein Schriftsatz), dazu Word-Dateien (bisheriges Verzeichnis).
+// Der Ergebnis-Unterordner (z.B. „gestempelt“) und versteckte Ordner werden ignoriert.
+function ordnerIgnorieren(name) {
+  const n = String(name).toLowerCase();
+  return n.startsWith(".") || n === (formularLesen().zielordner || "").toLowerCase() || n === "gestempelt";
+}
+const istPdf = n => /\.pdf$/i.test(n);
+const istDocx = n => /\.docx$/i.test(n) && !n.startsWith("~$");
+
 async function ordnerLesen(handle) {
-  const liste = [];
+  const pdfs = [], docx = [];
   for await (const [name, h] of handle.entries()) {
-    if (h.kind === "file" && /\.pdf$/i.test(name)) liste.push({ name, quelle: h });
+    if (h.kind === "file") {
+      if (istPdf(name)) pdfs.push({ name, quelle: h });
+      else if (istDocx(name)) docx.push({ name, quelle: h });
+    } else if (h.kind === "directory" && !ordnerIgnorieren(name)) {
+      for await (const [n2, h2] of h.entries()) if (h2.kind === "file" && istPdf(n2)) pdfs.push({ name: n2, quelle: h2, unterordner: name });
+    }
   }
-  return liste;
+  return { pdfs, docx };
 }
 
 async function ordnerWaehlen() {
@@ -1101,17 +1139,23 @@ async function ordnerWaehlen() {
     $("in-ordner").click();
     return;
   }
-  await uebernehmen(await ordnerLesen(ordner), "ordner", ordner, ordner.name);
+  const { pdfs, docx } = await ordnerLesen(ordner);
+  await uebernehmen(pdfs, "ordner", ordner, ordner.name);
+  await docxAusOrdner(docx);
 }
 
-function dateienAusInput(files, nurOberste) {
-  const liste = [];
+// Dateien aus einem Eingabefeld; beim Ordner-Feld zählen PDFs oben und eine Ebene tiefer (Schriftsatz-Ordner)
+function dateienAusInput(files, ordnerModus) {
+  const pdfs = [], docx = [];
   for (const f of files) {
-    if (!/\.pdf$/i.test(f.name)) continue;
-    if (nurOberste && f.webkitRelativePath && f.webkitRelativePath.split("/").length > 2) continue;
-    liste.push({ name: f.name, quelle: f });
+    const teile = f.webkitRelativePath ? f.webkitRelativePath.split("/") : [f.name];
+    if (ordnerModus && teile.length > 3) continue;
+    const unterordner = ordnerModus && teile.length === 3 ? teile[1] : null;
+    if (unterordner && ordnerIgnorieren(unterordner)) continue;
+    if (istPdf(f.name)) pdfs.push(unterordner ? { name: f.name, quelle: f, unterordner } : { name: f.name, quelle: f });
+    else if (istDocx(f.name) && !unterordner) docx.push({ name: f.name, quelle: f });
   }
-  return liste;
+  return { pdfs, docx };
 }
 
 // Schreibrecht für einen Ordner: beim Ordner-Dialog schon erteilt, beim Hineinziehen fragt der Browser einmal nach
@@ -1198,11 +1242,12 @@ async function starten() {
     try {
       const r = await auftrag("stempeln", { quelle: d.quelle, nr: d.nr, e, schriftPfad: e.seiten === "keine" ? null : schriftPfad(e), versatz: e.seiten === "keine" ? 0 : (d.versatzMm || 0) }, 0);
       const ziel = namen.get(d) || d.name;
-      if (zielOrdner) await inOrdnerSchreiben(zielOrdner, ziel, r.bytes);
-      else ergebnisse.push({ name: ziel, bytes: r.bytes });
+      const pfad = d.unterordner ? `${d.unterordner}/${ziel}` : ziel;
+      if (zielOrdner) await inOrdnerSchreiben(d.unterordner ? await zielOrdner.getDirectoryHandle(d.unterordner, { create: true }) : zielOrdner, ziel, r.bytes);
+      else ergebnisse.push({ name: pfad, bytes: r.bytes });
       ok++;
       d.lauf = "fertig";
-      ergebnisListe.push({ name: ziel, original: d.name, seiten: r.seiten, annots: r.annots, versatz: e.seiten === "keine" ? 0 : (d.versatzMm || 0) });
+      ergebnisListe.push({ name: pfad, original: d.unterordner ? `${d.unterordner}/${d.name}` : d.name, seiten: r.seiten, annots: r.annots, versatz: e.seiten === "keine" ? 0 : (d.versatzMm || 0) });
       const was = e.seiten === "keine" ? "eingebrannt" : `${e.vorsatz}${d.nr}` + (d.versatzMm ? ` (${d.versatzMm} mm tiefer)` : "");
       log(`${was.padEnd(18)} ${String(r.seiten).padStart(3)} S.${r.annots ? `, ${r.annots} Kommentare eingebrannt` : ""}   ${d.name}${ziel !== d.name ? ` → ${ziel}` : ""}`);
     } catch (err) {
@@ -1218,7 +1263,7 @@ async function starten() {
   let wo = `im Unterordner „${e.zielordner}“ gespeichert`;
   let download = null;   // für „Erneut herunterladen“, nur im Speicher dieser Seite
   if (!zielOrdner && ergebnisse.length === 1) {
-    download = { daten: new Blob([ergebnisse[0].bytes], { type: "application/pdf" }), name: ergebnisse[0].name };
+    download = { daten: new Blob([ergebnisse[0].bytes], { type: "application/pdf" }), name: ergebnisse[0].name.split("/").pop() };
     herunterladen(download.daten, download.name, "application/pdf");
     wo = `als „${download.name}“ heruntergeladen`;
   } else if (!zielOrdner && ergebnisse.length) {
@@ -1297,12 +1342,9 @@ function vzArtTexte() {
   $("h-vz").textContent = gegner ? "Verzeichnis Gegenseite (intern)" : b.verzeichnis;
   $("vz-zeichen-label").textContent = gegner ? b.intern : "Unser Zeichen";
   $("vz-neu-label").textContent = gegner ? "„Vorgelegt mit“ für neue Zeilen" : `„Vorgelegt mit“ für neue ${b.mehrzahl}`;
-  const sichern = zustand.modus === "ordner"
-    ? `Weil Sie einen Ordner gewählt haben, wird die Liste dort als ${gegner ? b.gegnerDatei : b.vzDatei} gespeichert und beim nächsten Mal wieder geladen.`
-    : "Sichern Sie die Liste mit „Liste herunterladen“ und laden Sie sie beim nächsten Schriftsatz wieder. Mit „Ordner wählen“ (Edge, Chrome) geschieht das automatisch im Ordner.";
   $("vz-hinweis").textContent = gegner
-    ? `Für das Verzeichnis der Gegenseite braucht es keine PDFs: Zeilen mit „+ Zeile“ oder als Bereich anlegen (z.B. ${b.bereichBeispiel}) und ausfüllen. ${sichern}`
-    : `Der Inhalt wird aus dem Dateinamen vorgeschlagen und lässt sich direkt in der Tabelle ändern. Ohne PDFs legen Sie Zeilen mit „+ Zeile“ oder als Bereich an. Beim nächsten Schriftsatz kommen nur die neuen ${b.mehrzahl} dazu. ${sichern}`;
+    ? `Für das Verzeichnis der Gegenseite braucht es keine PDFs: Zeilen mit „+ Zeile“ oder als Bereich anlegen (z.B. ${b.bereichBeispiel}) und ausfüllen. Zum Fortschreiben öffnen Sie das bisherige Verzeichnis der Gegenseite (.docx).`
+    : `Altes Verzeichnis hinein, neue ${b.mehrzahl} hinein, neues Verzeichnis heraus: Öffnen Sie Ihr bisheriges Word-Verzeichnis oder ziehen Sie es zusammen mit den neuen PDFs auf die Seite. Neue ${b.mehrzahl} werden angehängt und mit „neu“ markiert, alles andere bleibt, wie es ist. Ohne PDFs legen Sie Zeilen mit „+ Zeile“ oder als Bereich an.`;
 }
 
 function vzArtSetzen(art) {
@@ -1311,14 +1353,9 @@ function vzArtSetzen(art) {
   $("vz-karte").classList.toggle("vz-gegner", gegner);
   $(gegner ? "vz-art-gegner" : "vz-art-eigen").checked = true;
   vzArtTexte();
-  vzSichernSichtbar();
   vzStatus("");
   vzKopfMerken();
   vzZeichnen();
-}
-
-function vzSichernSichtbar() {
-  $("vz-sichern").hidden = zustand.modus === "ordner" || (zustand.vz.art === "eigen" && !zustand.eintraege.length && !zustand.vz.gespeichert.size);
 }
 
 function buchstabenZuZahl(s) { let n = 0; for (const c of s) n = n * 26 + (c.charCodeAt(0) - 64); return n; }
@@ -1438,9 +1475,10 @@ function vzQuelleSetzen() {
   const gegner = zustand.vz.art === "gegner";
   $("vz-quelle").hidden = gegner;
   const n = zustand.eintraege.length;
-  $("vz-quelle-text").textContent = n
+  const q = zustand.vz.quelle ? ` Bisheriges Verzeichnis: „${zustand.vz.quelle}“.` : "";
+  $("vz-quelle-text").textContent = (n
     ? `${n} ${n === 1 ? "PDF" : "PDFs"}${zustand.ordnerName ? ` aus „${zustand.ordnerName}“` : ""} übernommen.`
-    : `Ohne PDFs: Zeilen mit „+ Zeile“ anlegen, eine Liste laden oder die ${B().mehrzahl} aus einem Ordner übernehmen.`;
+    : `Ohne PDFs: bisheriges Verzeichnis öffnen, Zeilen mit „+ Zeile“ anlegen oder die ${B().mehrzahl} aus einem Ordner übernehmen.`) + q;
   $("vz-ordner").hidden = n > 0 && zustand.modus === "ordner";
 }
 
@@ -1474,7 +1512,7 @@ function vzKopfMerken() {
 }
 
 function vzDateien() {
-  return zustand.eintraege.filter(d => d.nr).map(d => ({ name: d.name, nr: d.nr }));
+  return zustand.eintraege.filter(d => d.nr).map(d => ({ name: d.name, nr: d.nr, vorgelegtMit: d.schriftsatz || null }));
 }
 function vzListe() {
   return verzeichnisListe(zustand.vz.gespeichert, vzDateien(), $("vz-neu").value.trim(), zustand.recht)
@@ -1487,7 +1525,6 @@ function vzZeichnen() {
   const tb = $("vz-zeilen");
   const liste = vzListe();
   tb.textContent = "";
-  vzSichernSichtbar();
   if (!liste.length) { beispielZeilen(B().vzBeispiele, true); return; }
   liste.forEach((e, i) => {
     const tr = document.createElement("tr");
@@ -1506,12 +1543,15 @@ function vzZeichnen() {
     };
     const tdS = zelle(null);
     const box = document.createElement("span"); box.className = "vz-status"; tdS.appendChild(box);
-    const vonHand = !e.imOrdner && !e.datei;
+    const vonHand = !e.imOrdner && !e.datei && !e.ausDocx;
     if (!e.imOrdner) {
-      const c = document.createElement("span"); c.className = "chip fern";
-      c.textContent = vonHand ? "von Hand" : "nicht da";
-      c.title = vonHand ? "Von Hand angelegt, ohne PDF" : "In der Liste, aber keine passende PDF";
-      box.appendChild(c);
+      // Zeilen aus dem bisherigen Verzeichnis bleiben; ein dezenter Hinweis nur, wenn PDFs geladen sind
+      if (vonHand || zustand.eintraege.length) {
+        const c = document.createElement("span"); c.className = "chip fern";
+        c.textContent = vonHand ? "von Hand" : "ohne PDF";
+        c.title = vonHand ? "Von Hand angelegt, ohne PDF" : "Steht im bisherigen Verzeichnis, unter den gewählten PDFs ist keine passende";
+        box.appendChild(c);
+      }
       const x = document.createElement("button"); x.type = "button"; x.className = "weg"; x.textContent = "×";
       x.title = "Aus dem Verzeichnis entfernen"; x.setAttribute("aria-label", `${B().anzeige(e.nr)} aus dem Verzeichnis entfernen`);
       x.addEventListener("click", () => { zustand.vz.gespeichert.delete(e.nr); zustand.vz.bekannt.delete(e.nr); vzAutoSpeichern(); vzZeichnen(); });
@@ -1545,39 +1585,9 @@ function vzZeichnen() {
   vzKnoepfe(false);
 }
 
-function listenKopf() {
-  return { programm: APP_NAME, version: 1, recht: zustand.recht, gespeichert: new Date().toISOString() };
-}
-function gegnerDaten() {
-  const k = vzKopfLesen();
-  return { ...listenKopf(), art: "gegner", kopf: { gz: k.gz, zeichen: k.zeichen },
-           eintraege: gegnerSortiert().map(({ nr, inhalt, vorgelegtMit }) => ({ nr, inhalt, vorgelegtMit })) };
-}
-function vzDatenFuerDatei(alle) {
-  const k = vzKopfLesen();
-  // alle = ganze Liste festschreiben (beim Erstellen); sonst nur Änderungen sichern, neue bleiben "neu"
-  const eintraege = alle
-    ? vzListe().map(({ nr, inhalt, vorgelegtMit, datei }) => ({ nr, inhalt, vorgelegtMit, datei, erfasst: true }))
-    : [...zustand.vz.gespeichert.values()].sort((a, b) => vergleiche(a.nr, b.nr))
-        .map(e => ({ ...e, erfasst: zustand.vz.bekannt.has(e.nr) }));
-  return { ...listenKopf(), art: "eigen",
-           kopf: { gericht: k.gericht, gz: k.gz, zeichen: k.zeichen, ort: k.ort, untertitel: k.untertitel }, eintraege };
-}
-
+// nach einer Änderung im Verzeichnis: nur Kopfdaten merken (im Browser, nur nach Zustimmung); keine Datei
 function vzAutoSpeichern() {
   vzKopfMerken();
-  if (zustand.modus !== "ordner") return;
-  clearTimeout(zustand.vz.speicherTimer);
-  zustand.vz.speicherTimer = setTimeout(async () => {
-    if (!await ordnerSchreibrecht(false)) return;
-    try {
-      if (zustand.vz.art === "gegner") await inOrdnerSchreiben(zustand.ordner, B().gegnerDatei, JSON.stringify(gegnerDaten(), null, 2));
-      else await inOrdnerSchreiben(zustand.ordner, B().vzDatei, JSON.stringify(vzDatenFuerDatei(false), null, 2));
-    } catch (err) {
-      vzStatus("Die Liste konnte nicht im Ordner gespeichert werden: " + (err.message || err), "fehler");
-      hinweisZeigen("Die Liste konnte nicht im Ordner gespeichert werden.", "Kein Schreibzugriff. Sichern Sie die Liste mit „Liste herunterladen“.");
-    }
-  }, 700);
 }
 
 function vzStatus(text, art) {
@@ -1586,62 +1596,79 @@ function vzStatus(text, art) {
   s.className = "status voll" + (art ? " " + art : "");
 }
 
-function vzUebernehmen(daten, quelle, umschalten) {
-  if (!daten || !Array.isArray(daten.eintraege)) throw new Error("keine gültige Verzeichnis-Liste");
-  if ((daten.recht === "at" || daten.recht === "de") && daten.recht !== zustand.recht) rechtSetzen(daten.recht);
-  const kopf = daten.kopf && typeof daten.kopf === "object" ? daten.kopf : {};
-  const text = v => (typeof v === "string" ? v : "");
-  if (daten.art === "gegner") {
-    zustand.vz.gegner = daten.eintraege.filter(e => e && typeof e === "object")
-      .map(e => ({ nr: nrSauber(e.nr), inhalt: text(e.inhalt), vorgelegtMit: text(e.vorgelegtMit) }));
-    if (kopf.gz && !$("vz-gz").value) $("vz-gz").value = text(kopf.gz);
-    if (kopf.zeichen && !$("vz-zeichen").value) $("vz-zeichen").value = text(kopf.zeichen);
-    if (umschalten !== false) vzArtSetzen("gegner"); else vzZeichnen();
-    vzStatus(`Liste der Gegenseite mit ${zustand.vz.gegner.length} Einträgen ${quelle}.`, "ok");
-    return;
+// PDFs, deren Bezeichnung schon im bisherigen Verzeichnis steht, sind beim Stempeln nicht vorausgewählt
+function imVerzeichnisMarkieren() {
+  for (const d of zustand.eintraege) {
+    if (d.nr && zustand.vz.bekannt.has(d.nr) && !d.frueher && !d.vonHand) { d.frueher = "schon im Verzeichnis"; d.frueherAus = true; }
   }
-  if (umschalten !== false && zustand.vz.art !== "eigen") vzArtSetzen("eigen");
-  zustand.vz.gespeichert = new Map();
-  for (const e of daten.eintraege) {
-    if (!e || !e.nr) continue;
-    const nr = nrSauber(e.nr);
-    zustand.vz.gespeichert.set(nr, { nr, inhalt: e.inhalt == null ? null : text(e.inhalt), vorgelegtMit: e.vorgelegtMit == null ? null : text(e.vorgelegtMit), datei: text(e.datei) });
-  }
-  zustand.vz.bekannt = new Set(daten.eintraege.filter(e => e && e.nr && e.erfasst !== false).map(e => nrSauber(e.nr)));
-  const k = {};
-  for (const f of ["gericht", "gz", "zeichen", "ort", "untertitel"]) if (typeof kopf[f] === "string") k[f] = kopf[f];
-  vzKopfSetzen(k);
-  vzZeichnen();
-  vzStatus(`Liste mit ${zustand.vz.bekannt.size} Einträgen ${quelle}.`, "ok");
 }
 
-async function vzAusOrdnerLaden() {
-  // Nur bei einem gewählten Ordner gehört die Liste zum Ordner; sonst bleibt eine geladene Liste erhalten
-  if (!zustand.ordner) { vzZeichnen(); return; }
-  zustand.vz.gespeichert = new Map(); zustand.vz.bekannt = new Set(); zustand.vz.gegner = [];
-  vzStatus("");
-  const meldungen = [];
-  const namen = [
-    [BEGRIFFE[zustand.recht].vzDatei, "eigen"], [BEGRIFFE[zustand.recht].gegnerDatei, "gegner"],
-  ];
-  const andere = zustand.recht === "at" ? "de" : "at";
-  namen.push([BEGRIFFE[andere].vzDatei, "eigen"], [BEGRIFFE[andere].gegnerDatei, "gegner"]);
-  const gefunden = new Set();
-  for (const [datei, art] of namen) {
-    if (gefunden.has(art)) continue;
-    try {
-      const fh = await zustand.ordner.getFileHandle(datei);
-      const daten = JSON.parse(await (await fh.getFile()).text());
-      daten.art = art;
-      vzUebernehmen(daten, "geladen", false);
-      gefunden.add(art);
-      meldungen.push(art === "gegner" ? `Liste der Gegenseite (${zustand.vz.gegner.length})` : `eigene Liste (${zustand.vz.bekannt.size})`);
-    } catch (err) {
-      if (err && err.name !== "NotFoundError") meldungen.push(`${datei} ist nicht lesbar`);
-    }
+// Ein früher erstelltes Word-Verzeichnis öffnen: die Tabelle ist die Liste.
+// still: beim Ordner-Einlesen Dateien ohne Verzeichnis-Tabelle stillschweigend überspringen
+async function verzeichnisOeffnen(datei, still) {
+  let erg;
+  try {
+    erg = await liesVerzeichnisDocx(JSZip, new Uint8Array(await datei.arrayBuffer()));
+  } catch (err) {
+    if (still) return null;
+    hinweisZeigen(`„${datei.name}“ konnte nicht als Verzeichnis gelesen werden.`, `${err.message || err} Bitte wählen Sie ein mit dieser Seite erstelltes Word-Verzeichnis (.docx).`);
+    vzStatus(`„${datei.name}“ ist kein lesbares Verzeichnis.`, "fehler");
+    return null;
   }
-  vzZeichnen();
-  if (meldungen.length) vzStatus("Aus dem Ordner geladen: " + meldungen.join(", ") + ".", "ok");
+  if (erg.recht && erg.recht !== zustand.recht) rechtSetzen(erg.recht);
+  const zeilen = erg.zeilen.map(z => ({ nr: nrSauber(z.nr), inhalt: z.inhalt, vorgelegtMit: z.vorgelegtMit })).filter(z => z.nr);
+  const k = erg.kopf;
+  if (erg.art === "gegner") {
+    zustand.vz.gegner = zeilen;
+    zustand.vz.quelleGegner = datei.name;
+    if (k.gz) $("vz-gz").value = k.gz;
+    if (k.intern) $("vz-zeichen").value = k.intern;
+  } else {
+    zustand.vz.gespeichert = new Map(zeilen.map(z => [z.nr, { ...z, datei: "", ausDocx: true }]));
+    zustand.vz.bekannt = new Set(zeilen.map(z => z.nr));
+    zustand.vz.quelle = datei.name;
+    const kopf = {};
+    for (const f of ["gericht", "gz", "zeichen", "ort", "untertitel"]) if (k[f]) kopf[f] = k[f];
+    vzKopfSetzen(kopf);
+    imVerzeichnisMarkieren();
+    tabelleZeichnen();
+  }
+  if (zustand.vz.art !== erg.art) vzArtSetzen(erg.art); else vzZeichnen();
+  vzKopfMerken();
+  const neu = erg.art === "eigen" ? vzListe().filter(e => e.neu).length : 0;
+  vzStatus(`„${datei.name}“ geöffnet: ${zeilen.length} Einträge übernommen${neu ? `, ${neu} ${neu === 1 ? B().einzahl : B().mehrzahl} neu angehängt` : ""}.`, "ok");
+  quelleZeileSetzen();
+  ansage(`Verzeichnis ${datei.name} geöffnet, ${zeilen.length} Einträge.`);
+  return erg.art;
+}
+
+// Word-Dateien aus einem Ordner: das jeweils jüngste Verzeichnis (eigenes bzw. Gegenseite) übernehmen
+async function docxAusOrdner(liste) {
+  if (!liste.length) return;
+  const dateien = [];
+  for (const x of liste) { try { dateien.push(x.quelle.getFile ? await x.quelle.getFile() : x.quelle); } catch (_) {} }
+  dateien.sort((a, b) => (a.lastModified || 0) - (b.lastModified || 0));
+  const gelesen = [];
+  for (const f of dateien) {
+    try { gelesen.push({ f, art: (await liesVerzeichnisDocx(JSZip, new Uint8Array(await f.arrayBuffer()))).art }); } catch (_) { /* keine Verzeichnis-Datei */ }
+  }
+  const juengste = art => gelesen.filter(x => x.art === art).pop();
+  const g = juengste("gegner"), e = juengste("eigen");
+  if (g) await verzeichnisOeffnen(g.f, true);
+  if (e) await verzeichnisOeffnen(e.f, true);
+}
+
+// Herkunftszeile im Stempeln-Bereich ergänzen
+function quelleZeileSetzen() {
+  const z = $("ordnerzeile");
+  const alt = z.querySelector(".vz-herkunft");
+  if (alt) alt.remove();
+  if (zustand.vz.quelle && zustand.quelleGewaehlt) {
+    const s = document.createElement("span");
+    s.className = "vz-herkunft";
+    s.textContent = ` Bisheriges Verzeichnis „${zustand.vz.quelle}“ übernommen.`;
+    z.appendChild(s);
+  }
 }
 
 function vzKnoepfe(gesperrt) {
@@ -1649,15 +1676,15 @@ function vzKnoepfe(gesperrt) {
   $("vz-pdf").disabled = gesperrt;
 }
 
-async function vzDateiSpeichern(bytes, name, typ, listenName, listenDaten) {
+async function vzDateiSpeichern(bytes, name, typ) {
+  const naechstes = typ === DOCX_TYP ? " Beim nächsten Schriftsatz ziehen Sie dieses Verzeichnis einfach wieder hinein." : "";
   if (zustand.modus === "ordner" && await ordnerSchreibrecht(true)) {
     try { await inOrdnerSchreiben(zustand.ordner, name, bytes); }
     catch (err) { throw new Error(`${name} lässt sich nicht speichern. Ist die Datei gerade in einem anderen Programm geöffnet? (${err.message || err})`); }
-    await inOrdnerSchreiben(zustand.ordner, listenName, JSON.stringify(listenDaten, null, 2));
-    return "im Ordner gespeichert, Liste aktualisiert";
+    return "im Ordner gespeichert." + naechstes;
   }
   herunterladen(bytes, name, typ);
-  return "heruntergeladen. Für das nächste Mal: „Liste herunterladen“";
+  return "heruntergeladen." + naechstes;
 }
 
 // format: "docx" (Word-Vorlage) oder "pdf" (gleiches Layout, mit MuPDF erzeugt)
@@ -1678,7 +1705,7 @@ async function vzErstellen(format) {
       bytes = pdf ? await verzeichnisPdf("gegner", werte, liste)
         : await erstelleVerzeichnisDocx(JSZip, await ladeDatei("vorlagen/gegner.docx"), werte, liste, RECHTSRAUM[zustand.recht].nrVorsatzVerzeichnis);
       name = `Verzeichnis_Gegenseite_${heuteIso()}.${pdf ? "pdf" : "docx"}`;
-      wo = await vzDateiSpeichern(bytes, name, pdf ? "application/pdf" : DOCX_TYP, b.gegnerDatei, gegnerDaten());
+      wo = await vzDateiSpeichern(bytes, name, pdf ? "application/pdf" : DOCX_TYP);
     } else {
       const werte = {
         ORT_DATUM: k.ort ? `${k.ort}${b.ortVerbinder}${k.datum}` : k.datum,
@@ -1688,13 +1715,13 @@ async function vzErstellen(format) {
       bytes = pdf ? await verzeichnisPdf("eigen", werte, liste)
         : await erstelleVerzeichnisDocx(JSZip, await ladeDatei("vorlagen/verzeichnis.docx"), werte, liste, RECHTSRAUM[zustand.recht].nrVorsatzVerzeichnis);
       name = `${b.verzeichnis}_${heuteIso()}.${pdf ? "pdf" : "docx"}`;
-      const daten = vzDatenFuerDatei(true);
-      wo = await vzDateiSpeichern(bytes, name, pdf ? "application/pdf" : DOCX_TYP, b.vzDatei, daten);
-      zustand.vz.gespeichert = new Map(daten.eintraege.map(({ nr, inhalt, vorgelegtMit, datei }) => [nr, { nr, inhalt, vorgelegtMit, datei }]));
+      wo = await vzDateiSpeichern(bytes, name, pdf ? "application/pdf" : DOCX_TYP);
+      // was im Verzeichnis steht, ist ab jetzt nicht mehr „neu“
+      zustand.vz.gespeichert = new Map(liste.map(({ nr, inhalt, vorgelegtMit, datei, ausDocx }) => [nr, { nr, inhalt, vorgelegtMit, datei, ausDocx }]));
       zustand.vz.bekannt = new Set(zustand.vz.gespeichert.keys());
       vzZeichnen();
     }
-    vzStatus(`Fertig: ${name} mit ${liste.length} Einträgen ${wo}.`, "ok");
+    vzStatus(`Fertig: ${name} mit ${liste.length} Einträgen ${wo}`, "ok");
   } catch (err) {
     vzStatus(err.message || String(err), "fehler");
   } finally {
@@ -1748,23 +1775,34 @@ async function ablegen(handleVersprechen, entries, dateien) {
     let handle = null;
     try { handle = handleVersprechen[0] ? await handleVersprechen[0] : null; } catch (_) { handle = null; }
     if (handle && handle.kind === "directory") {
-      await uebernehmen(await ordnerLesen(handle), "ordner", handle, handle.name);
+      const { pdfs, docx } = await ordnerLesen(handle);
+      await uebernehmen(pdfs, "ordner", handle, handle.name);
+      await docxAusOrdner(docx);
       return;
     }
-    const liste = [];
+    const pdfs = [], docx = [];
     for (const en of await verzeichnisEintraege(entries[0])) {
-      if (en.isFile && /\.pdf$/i.test(en.name)) liste.push({ name: en.name, quelle: await eintragDatei(en) });
+      if (en.isFile && istPdf(en.name)) pdfs.push({ name: en.name, quelle: await eintragDatei(en) });
+      else if (en.isFile && istDocx(en.name)) docx.push({ name: en.name, quelle: await eintragDatei(en) });
+      else if (en.isDirectory && !ordnerIgnorieren(en.name)) {
+        for (const e2 of await verzeichnisEintraege(en)) if (e2.isFile && istPdf(e2.name)) pdfs.push({ name: e2.name, quelle: await eintragDatei(e2), unterordner: en.name });
+      }
     }
-    await uebernehmen(liste, "download", null, entries[0].name);
+    await uebernehmen(pdfs, "download", null, entries[0].name);
+    await docxAusOrdner(docx);
     return;
   }
-  const json = dateien.find(f => /\.json$/i.test(f.name));
-  const pdfs = dateienAusInput(dateien, false);
+  await dateienUebernehmen(dateien);
+}
+
+// Gewählte oder hineingezogene Einzeldateien: PDFs in die Liste, Word-Dateien als bisheriges Verzeichnis
+async function dateienUebernehmen(files) {
+  const { pdfs, docx } = dateienAusInput(files, false);
   if (pdfs.length) await uebernehmen(pdfs, "download", null, null);
-  if (json) {
-    try { vzUebernehmen(JSON.parse(await json.text()), "geladen"); vzAutoSpeichern(); }
-    catch (err) { vzStatus("Die Datei ist keine gültige Verzeichnis-Liste: " + (err.message || err), "fehler"); }
-  }
+  let art = null;
+  for (const f of docx) art = (await verzeichnisOeffnen(f.quelle, false)) || art;
+  // nur ein Verzeichnis ohne PDFs: gleich zum Verzeichnis
+  if (art && !pdfs.length && bereichAusAdresse() !== "verzeichnis") location.hash = "#verzeichnis";
 }
 
 // ---------- Start ----------
@@ -1891,11 +1929,14 @@ function init() {
   $("btn-ordner").addEventListener("click", ordnerWaehlen);
   $("btn-dateien").addEventListener("click", () => $("in-dateien").click());
   $("btn-start").addEventListener("click", starten);
-  $("in-dateien").addEventListener("change", ev => { uebernehmen(dateienAusInput(ev.target.files, false), "download", null, null); ev.target.value = ""; });
-  $("in-ordner").addEventListener("change", ev => {
-    const files = ev.target.files;
+  $("in-dateien").addEventListener("change", ev => { const f = [...ev.target.files]; ev.target.value = ""; dateienUebernehmen(f); });
+  $("in-ordner").addEventListener("change", async ev => {
+    const files = [...ev.target.files];
+    ev.target.value = "";
     const name = files.length && files[0].webkitRelativePath ? files[0].webkitRelativePath.split("/")[0] : null;
-    uebernehmen(dateienAusInput(files, true), "download", null, name); ev.target.value = "";
+    const { pdfs, docx } = dateienAusInput(files, true);
+    await uebernehmen(pdfs, "download", null, name);
+    await docxAusOrdner(docx);
   });
 
   const ablage = $("ablage");
@@ -1930,22 +1971,10 @@ function init() {
   $("vz-bereich").addEventListener("click", () => (zustand.vz.art === "gegner" ? gegnerBereich() : eigenBereich()));
   $("vz-ordner").addEventListener("click", ordnerWaehlen);
   ["vz-von", "vz-bis"].forEach(id => $(id).addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); $("vz-bereich").click(); } }));
-  $("vz-laden").addEventListener("click", () => $("vz-in").click());
+  $("vz-oeffnen").addEventListener("click", () => $("vz-in").click());
   $("vz-in").addEventListener("change", async ev => {
     const f = ev.target.files[0]; ev.target.value = "";
-    if (!f) return;
-    try { vzUebernehmen(JSON.parse(await f.text()), "geladen"); vzAutoSpeichern(); }
-    catch (err) { vzStatus("Die Datei ist keine gültige Verzeichnis-Liste: " + (err.message || err), "fehler"); }
-  });
-  $("vz-leeren").addEventListener("click", () => {
-    if (zustand.vz.art === "gegner") zustand.vz.gegner = [];
-    else { zustand.vz.gespeichert = new Map(); zustand.vz.bekannt = new Set(); }
-    vzAutoSpeichern(); vzZeichnen();
-    vzStatus("Liste geleert. Die PDFs selbst bleiben unverändert.");
-  });
-  $("vz-sichern").addEventListener("click", () => {
-    if (zustand.vz.art === "gegner") herunterladen(JSON.stringify(gegnerDaten(), null, 2), B().gegnerDatei, "application/json");
-    else herunterladen(JSON.stringify(vzDatenFuerDatei(true), null, 2), B().vzDatei, "application/json");
+    if (f) await verzeichnisOeffnen(f, false);
   });
 
   vorladen();

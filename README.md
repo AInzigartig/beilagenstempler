@@ -24,7 +24,8 @@ Alle Zustände am Computer und am Handy, hell und dunkel, mit Beschreibung: [doc
 - Dateinamen auf Wunsch vereinheitlichen: `Beilage_A_Kaufvertrag_2021-03-03.pdf` bzw. `01_Anlage_K1_Kaufvertrag_2021-03-03.pdf`, Datum aus dem Dateinamen als JJJJ-MM-TT am Ende (nur Buchstaben, Ziffern, `_` und `-`, höchstens 60 Zeichen)
 - Kommentare und Formularfelder einbrennen, Autor und Titel aus den PDF-Eigenschaften löschen
 - Ordner wählen (Edge, Chrome): Ergebnis direkt im Unterordner; sonst ZIP-Download
-- Beilagen-/Anlagenverzeichnis als .docx oder PDF (gleiches Layout), fortschreibbar über eine Listendatei (`Beilagenverzeichnis.json`)
+- Beilagen-/Anlagenverzeichnis als .docx oder PDF (gleiches Layout). Fortschreiben ohne eigene Listendatei: altes Verzeichnis hinein, neue Beilagen hinein, neues Verzeichnis heraus. Das zuletzt erstellte Word-Verzeichnis wird mit den neuen PDFs hineingezogen oder im Bereich „Verzeichnis“ geöffnet; neue Beilagen werden angehängt und mit „neu“ markiert, Änderungen aus Word bleiben erhalten
+- Ordner je Schriftsatz: Unterordner mit PDFs gelten als Schriftsätze, „Vorgelegt mit“ kommt aus dem Ordnernamen („2026-11-30 Klage“ wird zu „Klage vom 30.11.2026“); vorausgewählt ist nur der neueste, der Ergebnis-Ordner („gestempelt“) wird übergangen
 - internes Verzeichnis der Beilagen der Gegenseite (ohne PDFs)
 - Einstellungen nur auf Wunsch im Browser merken (localStorage)
 

@@ -1,9 +1,8 @@
-// Beilagenstempler – Beilagen-/Anlagenverzeichnis: Inhalt aus Dateinamen, Fortschreiben, Word-Export
+// Beilagenstempler – Beilagen-/Anlagenverzeichnis: Inhalt aus Dateinamen, Fortschreiben, Word- und PDF-Export
+// Fortschreiben: Das zuletzt erstellte Word-Verzeichnis ist die Liste („altes Verzeichnis hinein,
+// neue Beilagen hinein, neues Verzeichnis heraus“). Es wird nur im Browser gelesen.
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
-
-const VERZEICHNIS_DATEI = "Beilagenverzeichnis.json";
-const GEGNER_DATEI = "Beilagenverzeichnis_Gegner.json";
 
 function zweistellig(n) { return String(n).padStart(2, "0"); }
 
@@ -44,6 +43,118 @@ function inhaltAusDateiname(name, recht) {
   s = s.replace(/^[!\-–,.;:]+\s*/, "").trim();
   if (datum) s = s ? `${s} vom ${datum}` : datum;
   return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+// ---------- Ordner je Schriftsatz ----------
+// „2026-11-30 Klage“ -> „Klage vom 30.11.2026“, „2026-11-30“ -> „Schriftsatz vom 30.11.2026“, sonst der Name.
+// schluessel: zum Sortieren (Datum vor Name), neueste zuletzt
+function schriftsatzAusOrdner(name) {
+  const s = String(name || "").replace(/_/g, " ").replace(/\s+/g, " ").trim();
+  const m = /^(\d{4})-?(\d{2})-?(\d{2})(?!\d)[\s\-–.,]*(.*)$/.exec(s);
+  if (m && datumOk(m[3], m[2], m[1])) {
+    const rest = m[4].trim();
+    const datum = `${m[3]}.${m[2]}.${m[1]}`;
+    return { text: rest ? `${rest} vom ${datum}` : `Schriftsatz vom ${datum}`, schluessel: `0${m[1]}${m[2]}${m[3]} ${rest.toLowerCase()}` };
+  }
+  return { text: s, schluessel: `1${s.toLowerCase()}` };
+}
+
+// ---------- Bisheriges Word-Verzeichnis lesen ----------
+const W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+
+// direkte Kinder eines Typs, auch durch Inhaltssteuerelemente (w:sdt) hindurch
+function wKinder(el, name) {
+  const aus = [];
+  for (const k of el.children) {
+    if (k.namespaceURI !== W_NS) continue;
+    if (k.localName === name) aus.push(k);
+    else if (k.localName === "sdt") for (const c of k.children) if (c.localName === "sdtContent") aus.push(...wKinder(c, name));
+  }
+  return aus;
+}
+
+// sichtbarer Text: Absätze und Zeilenumbrüche als neue Zeile; gelöschter Text (Änderungen nachverfolgen) und Feldbefehle zählen nicht
+function wText(el) {
+  let s = "";
+  const lauf = n => {
+    for (const k of n.children) {
+      if (k.localName === "Fallback") continue;
+      if (k.namespaceURI !== W_NS) { lauf(k); continue; }
+      switch (k.localName) {
+        case "t": s += k.textContent; break;
+        case "br": case "cr": s += "\n"; break;
+        case "tab": s += " "; break;
+        case "delText": case "instrText": case "del": break;
+        case "p": if (s && !s.endsWith("\n")) s += "\n"; lauf(k); break;
+        default: lauf(k);
+      }
+    }
+  };
+  lauf(el);
+  return s.replace(/[ \t]+\n/g, "\n").replace(/\n{2,}/g, "\n").trim();
+}
+
+function istKopfzeile(texte) {
+  const n = texte.map(t => t.toLowerCase().replace(/[^a-zäöüß]/g, ""));
+  return n.length >= 3 && n.findIndex(t => t === "nr" || t === "nummer") >= 0 && n.some(t => t.startsWith("inhalt")) && n.some(t => t.startsWith("vorgelegt"));
+}
+
+// Liefert { art: "eigen"|"gegner", recht: "at"|"de"|null, kopf: {…}, zeilen: [{ nr, inhalt, vorgelegtMit }] }
+// oder wirft einen Fehler mit verständlicher Meldung.
+async function liesVerzeichnisDocx(JSZipKlasse, bytes) {
+  let zip;
+  try { zip = await JSZipKlasse.loadAsync(bytes); } catch (_) { throw new Error("Die Datei ist keine Word-Datei im Format .docx."); }
+  const teil = zip.file("word/document.xml");
+  if (!teil) throw new Error("Die Datei ist keine Word-Datei im Format .docx.");
+  const doc = new DOMParser().parseFromString(await teil.async("string"), "application/xml");
+  const body = doc.getElementsByTagNameNS(W_NS, "body")[0];
+  if (!body || doc.getElementsByTagName("parsererror").length) throw new Error("Die Word-Datei ist beschädigt.");
+
+  // Absätze vor der Tabelle (Kopfdaten) und die Tabelle mit der Kopfzeile „Nr. / Inhalt / Vorgelegt mit“
+  const vorher = [];
+  let zeilen = null, spalten = null;
+  for (const k of [...wKinder(body, "p"), ...wKinder(body, "tbl")].sort((a, b) => (a.compareDocumentPosition(b) & 4 ? -1 : 1))) {
+    if (zeilen) break;
+    if (k.localName === "p") { const t = wText(k); if (t) vorher.push(t); continue; }
+    const trs = wKinder(k, "tr");
+    const idx = trs.findIndex(tr => istKopfzeile(wKinder(tr, "tc").map(wText)));
+    if (idx < 0) { for (const tr of trs) { const t = wKinder(tr, "tc").map(wText).join(" ").trim(); if (t) vorher.push(t); } continue; }
+    const kopf = wKinder(trs[idx], "tc").map(wText).map(t => t.toLowerCase().replace(/[^a-zäöüß]/g, ""));
+    spalten = { nr: kopf.findIndex(t => t === "nr" || t === "nummer"), inhalt: kopf.findIndex(t => t.startsWith("inhalt")), vorgelegt: kopf.findIndex(t => t.startsWith("vorgelegt")) };
+    zeilen = [];
+    for (const tr of trs.slice(idx + 1)) {
+      const z = wKinder(tr, "tc").map(wText);
+      if (istKopfzeile(z)) continue;
+      const nr = (z[spalten.nr] || "").replace(/\s+/g, " ").trim();
+      const inhalt = z[spalten.inhalt] || "", vorgelegtMit = z[spalten.vorgelegt] || "";
+      if (!nr && !inhalt && !vorgelegtMit) continue;
+      zeilen.push({ nr, inhalt, vorgelegtMit });
+    }
+  }
+  if (!zeilen) throw new Error("Die Tabelle mit „Nr.“, „Inhalt“ und „Vorgelegt mit“ wurde nicht gefunden.");
+
+  // Kopfdaten, soweit erkennbar
+  const art = vorher.some(t => /VERZEICHNIS GEGNER/i.test(t)) ? "gegner" : "eigen";
+  const kopf = {};
+  let recht = null, iOrt = -1, iGz = -1;
+  vorher.forEach((t, i) => {
+    let m;
+    if ((m = /^(GZ|Gesch[äa]ftszahl)\s*:\s*(.+)$/i.exec(t))) { kopf.gz = m[2].trim(); recht = recht || "at"; if (iGz < 0) iGz = i; }
+    else if ((m = /^(Az\.?|Aktenzeichen)\s*:\s*(.+)$/i.exec(t))) { kopf.gz = m[2].trim(); recht = recht || "de"; if (iGz < 0) iGz = i; }
+    else if ((m = /^Unser Zeichen\s*:\s*(.+)$/i.exec(t))) kopf.zeichen = m[1].trim();
+    else if ((m = /^(Interne GZ|Internes Zeichen)\s*:\s*(.+)$/i.exec(t))) kopf.intern = m[2].trim();
+    else if ((m = /^(Beilagen|Anlagen)verzeichnis$/i.exec(t))) {
+      recht = /^Beilagen/i.test(m[1]) ? "at" : "de";
+      const u = vorher[i + 1];
+      if (u && !/:/.test(u)) kopf.untertitel = u;
+    } else if (iOrt < 0 && (m = /^(.*?)(?:,\s*(?:am|den)\s*)?\d{1,2}\.\d{1,2}\.\d{4}$/.exec(t)) && i < 2) { iOrt = i; if (m[1]) kopf.ort = m[1].trim(); }
+  });
+  if (art === "eigen" && iGz > 0) {
+    const g = vorher.slice(iOrt + 1, iGz).join("\n").trim();
+    if (g) kopf.gericht = g;
+  }
+  if (!recht && zeilen.some(z => z.nr.startsWith("./"))) recht = "at";
+  return { art, recht, kopf, zeilen };
 }
 
 // ---------- Gerichtstaugliche Dateinamen ----------
@@ -113,14 +224,16 @@ function verzeichnisListe(gespeichert, dateien, vorgelegtNeu, recht) {
     liste.set(nr, {
       nr,
       inhalt: e.inhalt ?? (d ? inhaltAusDateiname(d.name, recht) : ""),
-      vorgelegtMit: e.vorgelegtMit ?? vorgelegtNeu,
+      vorgelegtMit: e.vorgelegtMit ?? (d && d.vorgelegtMit) ?? vorgelegtNeu,
       datei: e.datei || (d ? d.name : ""),
       imOrdner: !!d,
+      ausDocx: !!e.ausDocx,
     });
   }
+  // neue PDFs: „Vorgelegt mit“ aus dem Schriftsatz-Ordner, sonst der Wert für neue Einträge
   for (const [nr, d] of proNr) {
     if (!liste.has(nr)) {
-      liste.set(nr, { nr, inhalt: inhaltAusDateiname(d.name, recht), vorgelegtMit: vorgelegtNeu, datei: d.name, imOrdner: true });
+      liste.set(nr, { nr, inhalt: inhaltAusDateiname(d.name, recht), vorgelegtMit: d.vorgelegtMit || vorgelegtNeu, datei: d.name, imOrdner: true });
     }
   }
   return [...liste.values()].sort((a, b) => vergleiche(a.nr, b.nr));
@@ -316,6 +429,6 @@ function erstelleVerzeichnisPdf(mupdf, schriften, art, werte, eintraege, nrVorsa
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { VERZEICHNIS_DATEI, GEGNER_DATEI, heuteText, heuteIso, inhaltAusDateiname, namensTeil, dateinameVereinheitlicht,
+  module.exports = { heuteText, schriftsatzAusOrdner, liesVerzeichnisDocx, heuteIso, inhaltAusDateiname, namensTeil, dateinameVereinheitlicht,
                      namenEindeutig, verzeichnisListe, erstelleVerzeichnisDocx, erstelleVerzeichnisPdf };
 }

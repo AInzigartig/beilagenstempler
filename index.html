@@ -61,9 +61,9 @@
           <button type="button" class="primaer gross" id="btn-ordner">Ordner wählen</button>
           <button type="button" class="zweit gross" id="btn-dateien">Dateien wählen</button>
         </div>
-        <p class="ablage-hinweis" id="ablage-hinweis">oder PDFs bzw. einen Ordner hierher ziehen</p>
+        <p class="ablage-hinweis" id="ablage-hinweis">oder PDFs bzw. einen Ordner hierher ziehen, gern zusammen mit dem bisherigen Verzeichnis (.docx)</p>
         <p class="ablage-ziel" aria-hidden="true">Loslassen zum Hinzufügen</p>
-        <input type="file" id="in-dateien" accept=".pdf,application/pdf" multiple hidden>
+        <input type="file" id="in-dateien" accept=".pdf,application/pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden>
         <input type="file" id="in-ordner" webkitdirectory hidden>
       </div>
 
@@ -78,9 +78,9 @@
         <section class="karte" aria-labelledby="h-ablauf">
           <h2 id="h-ablauf">So funktioniert's</h2>
           <ol class="ablauf">
-            <li><strong>Wählen:</strong> den Ordner mit den <span data-begriff="mehrzahl">Beilagen</span> oder einzelne PDFs.</li>
+            <li><strong>Wählen:</strong> den Ordner mit den <span data-begriff="mehrzahl">Beilagen</span> oder einzelne PDFs, auf Wunsch mit dem bisherigen Word-Verzeichnis.</li>
             <li><strong>Prüfen:</strong> Die Bezeichnungen kommen aus den Dateinamen. Hinweise in der Liste zeigen, wo etwas zu tun ist.</li>
-            <li><strong>Speichern:</strong> Die gestempelten PDFs landen in einem Unterordner oder kommen als Download. Die Originale bleiben unverändert.</li>
+            <li><strong>Speichern:</strong> Die gestempelten PDFs landen in einem Unterordner oder kommen als Download. Die Originale bleiben unverändert. Danach das Verzeichnis als Word oder PDF erstellen.</li>
           </ol>
         </section>
         <section class="karte" aria-labelledby="h-benennung">
@@ -104,7 +104,9 @@
           <details><summary>Ist das kostenlos?</summary><p>Ja. Es gibt keine Anmeldung, kein Abo und keine Begrenzung der Anzahl.</p></details>
           <details><summary>Ist das sicher?</summary><p>Ihre Dateien verlassen dieses Gerät nicht. Alles läuft im Browser, auch ohne Internetverbindung, sobald die Seite geladen ist. Einstellungen werden nur gespeichert, wenn Sie das ausdrücklich wünschen.</p></details>
           <details><summary>Kann ich das Ergebnis über ERV bzw. beA einbringen?</summary><p>Die Ergebnisse sind gewöhnliche PDF-Dateien. Welche Vorgaben für Dateinamen, Dateigröße oder Stempel gelten, prüfen Sie bitte selbst. Die Einstellung „Dateinamen vereinheitlichen“ erzeugt Namen nur aus Buchstaben, Ziffern, Unterstrich und Minus.</p></details>
-          <details><summary>Verzeichnis als Word oder als PDF?</summary><p>Word, wenn Sie das Verzeichnis noch bearbeiten möchten. PDF, wenn Sie es direkt beilegen möchten. Beide haben dasselbe Layout.</p></details>
+          <details><summary>Verzeichnis als Word oder als PDF?</summary><p>Word, wenn Sie das Verzeichnis noch bearbeiten oder später fortschreiben möchten. PDF, wenn Sie es direkt beilegen möchten. Beide haben dasselbe Layout.</p></details>
+          <details><summary>Wie schreibe ich das Verzeichnis beim nächsten Schriftsatz fort?</summary><p>Altes Verzeichnis hinein, neue <span data-begriff="mehrzahl">Beilagen</span> hinein, neues Verzeichnis heraus: Ziehen Sie das zuletzt erstellte Word-Verzeichnis zusammen mit den neuen PDFs auf die Seite, oder öffnen Sie es im Bereich „Verzeichnis“. Neue <span data-begriff="mehrzahl">Beilagen</span> werden angehängt und mit „neu“ markiert. Was im Verzeichnis steht, bleibt, wie es ist, auch Ihre Änderungen aus Word. Eine eigene Listendatei gibt es nicht.</p></details>
+          <details><summary>Ich lege je Schriftsatz einen Unterordner an. Geht das?</summary><p>Ja. Enthält der gewählte Ordner Unterordner mit PDFs, gilt jeder Unterordner als ein Schriftsatz. „Vorgelegt mit“ kommt aus dem Ordnernamen: „2026-11-30 Klage“ wird zu „Klage vom 30.11.2026“. Vorausgewählt sind nur die PDFs des neuesten Schriftsatzes; der Ordner mit den gestempelten Ergebnissen wird übergangen.</p></details>
           <details><summary>Funktioniert das am Handy?</summary><p>Ja, in aktuellen Browsern. Das Ergebnis kommt dort als Download. Direkt in einen Ordner speichern können Edge und Chrome am Computer.</p></details>
           <details><summary>Was passiert mit bereits gestempelten Dateien?</summary><p>Steht oben auf der ersten Seite schon eine Bezeichnung, zeigt die Liste „bereits gestempelt?“ und lässt die Datei beim Stempeln aus. Mit „trotzdem stempeln“ nehmen Sie sie wieder auf. Beim reinen Einbrennen bleibt sie ausgewählt.</p></details>
         </section>
@@ -212,10 +214,8 @@
       </div>
       <p class="hinweis" id="vz-hinweis"></p>
       <div class="vz-listenknoepfe">
-        <button type="button" class="textknopf" id="vz-laden">Liste laden …</button>
-        <button type="button" class="textknopf" id="vz-sichern">Liste herunterladen</button>
-        <button type="button" class="textknopf" id="vz-leeren">Liste leeren</button>
-        <input type="file" id="vz-in" accept=".json,application/json" hidden>
+        <button type="button" class="zweit" id="vz-oeffnen">Bisheriges Verzeichnis öffnen …</button>
+        <input type="file" id="vz-in" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
       </div>
     </div>
     <div class="aktionsleiste" id="vz-leiste">
@@ -348,7 +348,7 @@
   </div>
 </aside>
 
-<div class="zieh-hinweis" id="zieh-hinweis" aria-hidden="true" hidden><p>Loslassen, um die Liste zu ersetzen</p></div>
+<div class="zieh-hinweis" id="zieh-hinweis" aria-hidden="true" hidden><p>Loslassen: PDFs ersetzen die Liste, ein Verzeichnis (.docx) wird übernommen</p></div>
 
 <dialog class="gross" id="gross" aria-labelledby="gross-titel">
   <div class="gross-innen">

@@ -20,6 +20,6 @@ Alle Zustände des Beilagenstemplers, jeweils am Computer (1366 × 768) und am H
 
 **Fertig.** Ein eigener Abschluss: Häkchen, wie viele Dateien gestempelt wurden, wohin sie gespeichert wurden, und „Nichts davon hat Ihr Gerät verlassen.“ Der nächste sinnvolle Schritt („Beilagenverzeichnis erstellen“) ist der Hauptknopf. Darunter stehen die Ergebnisdateien mit ihren neuen Namen.
 
-**Verzeichnis.** Ein eigener Bereich, über den Reiter im Kopf jederzeit erreichbar und auch ohne eine einzige PDF nutzbar („+ Zeile“, „Bereich anlegen“, „Liste laden“). Word und PDF stehen gleichrangig in der Aktionsleiste. Am Handy werden die Zeilen zu Karten, ohne seitliches Scrollen.
+**Verzeichnis.** Ein eigener Bereich, über den Reiter im Kopf jederzeit erreichbar und auch ohne eine einzige PDF nutzbar („+ Zeile“, „Bereich anlegen“, „Bisheriges Verzeichnis öffnen“). Fortgeschrieben wird mit dem zuletzt erstellten Word-Verzeichnis, ohne eigene Listendatei. Word und PDF stehen gleichrangig in der Aktionsleiste. Am Handy werden die Zeilen zu Karten, ohne seitliches Scrollen.
 
 **Durchgehend.** Siegelrot nur für Marke, Hauptknopf, Auswahl und Fokus. Alle Texte mit mindestens 4,5:1 Kontrast in hell und dunkel. Klickflächen mindestens 44 px. Die PDF-Arbeit läuft im Hintergrund (Web Worker), die Seite friert auch bei großen Akten nicht ein.
