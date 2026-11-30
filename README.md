@@ -16,7 +16,7 @@ Kostenloses Web-Werkzeug zum Stempeln von Beilagen (Österreich, „Beilage ./A�
 - Dateinamen auf Wunsch vereinheitlichen: `Beilage_A_Kaufvertrag.pdf` bzw. `01_Anlage_K1_Kaufvertrag.pdf` (nur Buchstaben, Ziffern, `_` und `-`, höchstens 60 Zeichen)
 - Kommentare und Formularfelder einbrennen, Autor und Titel aus den PDF-Eigenschaften löschen
 - Ordner wählen (Edge, Chrome): Ergebnis direkt im Unterordner; sonst ZIP-Download
-- Beilagen-/Anlagenverzeichnis als .docx, fortschreibbar über eine Listendatei (`Beilagenverzeichnis.json`)
+- Beilagen-/Anlagenverzeichnis als .docx oder PDF (gleiches Layout), fortschreibbar über eine Listendatei (`Beilagenverzeichnis.json`)
 - internes Verzeichnis der Beilagen der Gegenseite (ohne PDFs)
 - Einstellungen nur auf Wunsch im Browser merken (localStorage)
 
@@ -29,7 +29,7 @@ Kostenloses Web-Werkzeug zum Stempeln von Beilagen (Österreich, „Beilage ./A�
 | `css/app.css` | Gestaltung |
 | `js/konfig.js` | **Name und Quellcode-Adresse, hier anpassen** |
 | `js/kern.js` | Erkennen und Stempeln (MuPDF) |
-| `js/verzeichnis.js` | Verzeichnis und Word-Export |
+| `js/verzeichnis.js` | Verzeichnis, Dateinamen, Word- und PDF-Export |
 | `js/app.js` | Oberfläche |
 | `js/pipette.js` | Schriftfarbe aus einem Bild (Pipette) |
 | `vendor/mupdf/` | PDF-Engine MuPDF 1.28 (WebAssembly, AGPL) |

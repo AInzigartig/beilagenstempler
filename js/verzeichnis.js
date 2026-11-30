@@ -148,7 +148,165 @@ async function erstelleVerzeichnisDocx(JSZipKlasse, vorlageBytes, werte, eintrae
   return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
 }
 
+// ---------- Verzeichnis als PDF (gleiches Layout wie die Word-Vorlagen, siehe werkzeuge/vorlagen_erzeugen.py) ----------
+const CM = 72 / 2.54;
+const BLATT = { b: 21 * CM, h: 29.7 * CM, links: 2.5 * CM, rechts: 2 * CM, oben: 2 * CM, unten: 2 * CM, fuss: 1.25 * CM };
+const ZEILENHOEHE = 1.15;          // „einfacher“ Zeilenabstand bei Arial bzw. Liberation Sans
+const OBERLAENGE = 0.905;          // Grundlinie unter der Zeilenoberkante (Anteil der Schriftgröße)
+const UNTERLAENGE = 0.212;
+const SPALTEN = [2.3 * CM, 9.4 * CM, 4.8 * CM];
+const ZELLRAND = 0.19 * CM;        // Innenabstand links/rechts in Tabellenzellen (Word-Standard)
+const ZELLABSTAND = 2;             // Abstand vor und nach dem Absatz in Tabellenzellen (pt)
+const SCHWARZ = [0, 0, 0], ROT = [0xC0 / 255, 0, 0];
+
+function breitePt(font, text, groesse) {
+  let w = 0;
+  for (const ch of text) w += font.advanceGlyph(font.encodeCharacter(ch.codePointAt(0)));
+  return w * groesse;
+}
+
+// Text in Zeilen umbrechen (an Leerzeichen; zu lange Wörter zeichenweise); Zeilenumbrüche bleiben
+function umbrechen(font, text, groesse, breite) {
+  const zeilen = [];
+  for (const absatz of String(text ?? "").split(/\r?\n/)) {
+    let z = "";
+    for (const wort of absatz.split(/ +/)) {
+      const probe = z ? `${z} ${wort}` : wort;
+      if (breitePt(font, probe, groesse) <= breite) { z = probe; continue; }
+      if (z) { zeilen.push(z); z = ""; }
+      for (const ch of wort) {
+        if (z && breitePt(font, z + ch, groesse) > breite) { zeilen.push(z); z = ch; } else z += ch;
+      }
+    }
+    zeilen.push(z);
+  }
+  return zeilen;
+}
+
+// schriften: { normal: Uint8Array, fett: Uint8Array } (Liberation Sans)
+// art: "eigen" oder "gegner"; werte und eintraege wie bei erstelleVerzeichnisDocx
+function erstelleVerzeichnisPdf(mupdf, schriften, art, werte, eintraege, nrVorsatz) {
+  const F = { n: new mupdf.Font("LiberationSans", schriften.normal), f: new mupdf.Font("LiberationSans-Bold", schriften.fett) };
+  const seiten = [];
+  let ops, y;
+  const unten = BLATT.h - BLATT.unten;
+  const breite = BLATT.b - BLATT.links - BLATT.rechts;
+  const neueSeite = () => { ops = []; seiten.push(ops); y = BLATT.oben; };
+  const text = (x, grund, s, schrift, groesse, farbe = SCHWARZ) => { if (s) ops.push({ t: "text", x, y: grund, s, schrift, groesse, farbe }); };
+  const rechteck = (x, y0, w, h, fuellung, rand, linie) => ops.push({ t: "rect", x, y: y0, w, h, fuellung, rand, linie });
+
+  // Absatz wie in Word: leere Absätze nehmen eine Zeile ein
+  function absatz(inhalt, { fett = false, groesse = 11, ausrichtung = "links", danach = 0, farbe = SCHWARZ } = {}) {
+    const font = fett ? F.f : F.n;
+    const lh = groesse * ZEILENHOEHE;
+    for (const z of umbrechen(font, inhalt, groesse, breite)) {
+      if (y + lh > unten) neueSeite();
+      const w = breitePt(font, z, groesse);
+      const x = ausrichtung === "rechts" ? BLATT.links + breite - w : ausrichtung === "mitte" ? BLATT.links + (breite - w) / 2 : BLATT.links;
+      text(x, y + OBERLAENGE * groesse, z, fett ? "f" : "n", groesse, farbe);
+      y += lh;
+    }
+    y += danach;
+  }
+
+  // Tabellenzeile: Zellen umbrechen, Höhe = größte Zelle
+  const lh11 = 11 * ZEILENHOEHE;
+  function zellen(werteZeile, fettSpalten) {
+    return werteZeile.map((w, i) => umbrechen(fettSpalten[i] ? F.f : F.n, w, 11, SPALTEN[i] - 2 * ZELLRAND));
+  }
+  function zeileZeichnen(zeilen, fettSpalten, kopf, von = 0, bis = Infinity) {
+    const n = Math.max(1, ...zeilen.map(z => Math.min(z.length, bis) - von));
+    const h = 2 * ZELLABSTAND + n * lh11;
+    let x = BLATT.links;
+    zeilen.forEach((z, i) => {
+      rechteck(x, y, SPALTEN[i], h, kopf ? [0xE7 / 255, 0xE9 / 255, 0xED / 255] : null, SCHWARZ, 0.5);
+      z.slice(von, bis).forEach((s, k) => text(x + ZELLRAND, y + ZELLABSTAND + k * lh11 + OBERLAENGE * 11, s, fettSpalten[i] ? "f" : "n", 11));
+      x += SPALTEN[i];
+    });
+    y += h;
+  }
+  const kopfWerte = ["Nr.", "Inhalt", "Vorgelegt mit"];
+  const kopfZeilen = zellen(kopfWerte, [true, true, true]);
+  const kopfHoehe = 2 * ZELLABSTAND + Math.max(...kopfZeilen.map(z => z.length)) * lh11;
+  const kopfzeile = () => zeileZeichnen(kopfZeilen, [true, true, true], true);
+
+  neueSeite();
+  if (art === "gegner") {
+    // roter Kasten „INTERN – VERZEICHNIS GEGNER“
+    const g = 13, kb = 8.5 * CM, kh = 3 + g * ZEILENHOEHE + 3;
+    rechteck(BLATT.links, y, kb, kh, [0xFB / 255, 0xEA / 255, 0xEA / 255], ROT, 1.5);
+    text(BLATT.links + ZELLRAND, y + 3 + OBERLAENGE * g, "INTERN – VERZEICHNIS GEGNER", "f", g, ROT);
+    y += kh;
+    absatz("", { danach: 12 });
+    absatz(werte.GZ, { fett: true, groesse: 14, danach: 2 });
+    absatz(werte.INTERN, { danach: 18 });
+  } else {
+    absatz(werte.ORT_DATUM, { ausrichtung: "rechts", danach: 12 });
+    absatz(werte.GERICHT, { danach: 18 });
+    absatz(werte.GZ, { fett: true });
+    absatz(werte.ZEICHEN, { danach: 24 });
+    absatz(werte.TITEL, { fett: true, groesse: 16, ausrichtung: "mitte", danach: 2 });
+    absatz(werte.UNTERTITEL, { ausrichtung: "mitte", danach: 18 });
+  }
+
+  if (y + kopfHoehe + 2 * ZELLABSTAND + lh11 > unten) neueSeite();
+  kopfzeile();
+  const fettSpalten = [true, false, false];
+  for (const e of eintraege) {
+    const z = zellen([`${nrVorsatz}${e.nr}`, e.inhalt, e.vorgelegtMit], fettSpalten);
+    const n = Math.max(...z.map(s => s.length));
+    const h = 2 * ZELLABSTAND + n * lh11;
+    // Zeilen nicht teilen; nur wenn eine Zeile höher als eine ganze Seite ist, wird sie aufgeteilt
+    if (y + h > unten) { neueSeite(); kopfzeile(); }
+    if (y + h <= unten) { zeileZeichnen(z, fettSpalten, false); continue; }
+    const proSeite = Math.max(1, Math.floor((unten - y - 2 * ZELLABSTAND) / lh11));
+    for (let von = 0; von < n; von += proSeite) {
+      if (von) { neueSeite(); kopfzeile(); }
+      zeileZeichnen(z, fettSpalten, false, von, von + proSeite);
+    }
+  }
+
+  // Fußzeile „Seite x von y“ rechts, 8 pt
+  seiten.forEach((o, i) => {
+    ops = o;
+    const s = `Seite ${i + 1} von ${seiten.length}`;
+    text(BLATT.b - BLATT.rechts - breitePt(F.n, s, 8), BLATT.h - BLATT.fuss - UNTERLAENGE * 8, s, "n", 8);
+  });
+
+  // Zeichnen
+  const puffer = new mupdf.Buffer();
+  const writer = new mupdf.DocumentWriter(puffer, "pdf", "");
+  const rgb = mupdf.ColorSpace.DeviceRGB, id = mupdf.Matrix.identity;
+  for (const o of seiten) {
+    const dev = writer.beginPage([0, 0, BLATT.b, BLATT.h]);
+    for (const op of o) {
+      if (op.t === "rect") {
+        const p = new mupdf.Path();
+        p.rect(op.x, op.y, op.x + op.w, op.y + op.h);
+        if (op.fuellung) dev.fillPath(p, false, id, rgb, op.fuellung, 1);
+        if (op.rand) dev.strokePath(p, new mupdf.StrokeState({ lineWidth: op.linie, lineCap: "Butt", lineJoin: "Miter" }), id, rgb, op.rand, 1);
+      } else {
+        const t = new mupdf.Text();
+        t.showString(F[op.schrift], [op.groesse, 0, 0, -op.groesse, op.x, op.y], op.s);
+        dev.fillText(t, id, rgb, op.farbe, 1);
+      }
+    }
+    writer.endPage();
+  }
+  writer.close();
+
+  // Schriften auf die verwendeten Zeichen reduzieren und kompakt speichern
+  const doc = new mupdf.PDFDocument(puffer.asUint8Array().slice());
+  try {
+    try { doc.subsetFonts(); } catch (_) { /* dann mit voller Schrift */ }
+    try { doc.setMetaData("info:Title", art === "gegner" ? "Verzeichnis Gegenseite (intern)" : String(werte.TITEL || "")); } catch (_) {}
+    return doc.saveToBuffer("garbage=4,compress").asUint8Array().slice();
+  } finally {
+    try { doc.destroy(); } catch (_) {}
+  }
+}
+
 if (typeof module !== "undefined") {
   module.exports = { VERZEICHNIS_DATEI, GEGNER_DATEI, heuteText, heuteIso, inhaltAusDateiname, namensTeil, dateinameVereinheitlicht,
-                     namenEindeutig, verzeichnisListe, erstelleVerzeichnisDocx };
+                     namenEindeutig, verzeichnisListe, erstelleVerzeichnisDocx, erstelleVerzeichnisPdf };
 }

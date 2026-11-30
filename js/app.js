@@ -929,7 +929,7 @@ function beispielZeilen(liste, mitVorgelegt) {
     tb.appendChild(tr);
   }
   $("vz-zaehler").textContent = "";
-  $("vz-start").disabled = true;
+  vzKnoepfe(true);
 }
 
 function gegnerZeichnen() {
@@ -965,7 +965,7 @@ function gegnerZeichnen() {
   const doppelt = Object.keys(z).filter(k => z[k] > 1);
   $("vz-zaehler").textContent = `${zustand.vz.gegner.filter(e => e.nr).length} ${B().mehrzahl}` +
     (doppelt.length ? `, doppelt: ${doppelt.map(d => B().anzeige(d)).join(", ")}` : "");
-  $("vz-start").disabled = !zustand.vz.gegner.some(e => e.nr);
+  vzKnoepfe(!zustand.vz.gegner.some(e => e.nr));
 }
 
 function gegnerZeileNeu() {
@@ -1066,7 +1066,7 @@ function vzZeichnen() {
   });
   const neu = zustand.vz.bekannt.size ? liste.filter(e => e.neu && e.imOrdner).length : 0;
   $("vz-zaehler").textContent = `${liste.length} ${B().mehrzahl}` + (neu ? `, ${neu} neu` : "");
-  $("vz-start").disabled = false;
+  vzKnoepfe(false);
 }
 
 function listenKopf() {
@@ -1165,43 +1165,52 @@ async function vzAusOrdnerLaden() {
   if (meldungen.length) vzStatus("Aus dem Ordner geladen: " + meldungen.join(", ") + ".", "ok");
 }
 
-async function wordSpeichern(bytes, name, listenName, listenDaten) {
+function vzKnoepfe(gesperrt) {
+  $("vz-start").disabled = gesperrt;
+  $("vz-pdf").disabled = gesperrt;
+}
+
+async function vzDateiSpeichern(bytes, name, typ, listenName, listenDaten) {
   if (zustand.modus === "ordner" && await ordnerSchreibrecht(true)) {
     try { await inOrdnerSchreiben(zustand.ordner, name, bytes); }
-    catch (err) { throw new Error(`${name} lässt sich nicht speichern. Ist die Datei gerade in Word geöffnet? (${err.message || err})`); }
+    catch (err) { throw new Error(`${name} lässt sich nicht speichern. Ist die Datei gerade in einem anderen Programm geöffnet? (${err.message || err})`); }
     await inOrdnerSchreiben(zustand.ordner, listenName, JSON.stringify(listenDaten, null, 2));
     return "im Ordner gespeichert, Liste aktualisiert";
   }
-  herunterladen(bytes, name, DOCX_TYP);
+  herunterladen(bytes, name, typ);
   return "heruntergeladen. Für das nächste Mal: „Liste herunterladen“";
 }
 
-async function vzErstellen() {
+// format: "docx" (Word-Vorlage) oder "pdf" (gleiches Layout, mit MuPDF erzeugt)
+async function vzErstellen(format) {
+  const pdf = format === "pdf";
   const gegner = zustand.vz.art === "gegner";
   const b = B();
   const liste = gegner ? gegnerSortiert().filter(e => e.nr) : vzListe();
   if (!liste.length) return;
-  $("vz-start").disabled = true;
-  vzStatus("Erstelle Word-Datei …");
+  vzKnoepfe(true);
+  vzStatus(pdf ? "Erstelle PDF …" : "Erstelle Word-Datei …");
   try {
     const k = vzKopfLesen();
     const gz = k.gz ? `${b.gzKurz}: ${k.gz}` : "";
     let bytes, name, wo;
     if (gegner) {
       const werte = { GZ: gz, INTERN: k.zeichen ? `${b.intern}: ${k.zeichen}` : "" };
-      bytes = await erstelleVerzeichnisDocx(JSZip, await ladeDatei("vorlagen/gegner.docx"), werte, liste, RECHTSRAUM[zustand.recht].nrVorsatzVerzeichnis);
-      name = `Verzeichnis_Gegenseite_${heuteIso()}.docx`;
-      wo = await wordSpeichern(bytes, name, b.gegnerDatei, gegnerDaten());
+      bytes = pdf ? await verzeichnisPdf("gegner", werte, liste)
+        : await erstelleVerzeichnisDocx(JSZip, await ladeDatei("vorlagen/gegner.docx"), werte, liste, RECHTSRAUM[zustand.recht].nrVorsatzVerzeichnis);
+      name = `Verzeichnis_Gegenseite_${heuteIso()}.${pdf ? "pdf" : "docx"}`;
+      wo = await vzDateiSpeichern(bytes, name, pdf ? "application/pdf" : DOCX_TYP, b.gegnerDatei, gegnerDaten());
     } else {
       const werte = {
         ORT_DATUM: k.ort ? `${k.ort}${b.ortVerbinder}${k.datum}` : k.datum,
         GERICHT: k.gericht, GZ: gz, ZEICHEN: k.zeichen ? `Unser Zeichen: ${k.zeichen}` : "",
         TITEL: b.verzeichnis, UNTERTITEL: k.untertitel,
       };
-      bytes = await erstelleVerzeichnisDocx(JSZip, await ladeDatei("vorlagen/verzeichnis.docx"), werte, liste, RECHTSRAUM[zustand.recht].nrVorsatzVerzeichnis);
-      name = `${b.verzeichnis}_${heuteIso()}.docx`;
+      bytes = pdf ? await verzeichnisPdf("eigen", werte, liste)
+        : await erstelleVerzeichnisDocx(JSZip, await ladeDatei("vorlagen/verzeichnis.docx"), werte, liste, RECHTSRAUM[zustand.recht].nrVorsatzVerzeichnis);
+      name = `${b.verzeichnis}_${heuteIso()}.${pdf ? "pdf" : "docx"}`;
       const daten = vzDatenFuerDatei(true);
-      wo = await wordSpeichern(bytes, name, b.vzDatei, daten);
+      wo = await vzDateiSpeichern(bytes, name, pdf ? "application/pdf" : DOCX_TYP, b.vzDatei, daten);
       zustand.vz.gespeichert = new Map(daten.eintraege.map(({ nr, inhalt, vorgelegtMit, datei }) => [nr, { nr, inhalt, vorgelegtMit, datei }]));
       zustand.vz.bekannt = new Set(zustand.vz.gespeichert.keys());
       vzZeichnen();
@@ -1210,8 +1219,14 @@ async function vzErstellen() {
   } catch (err) {
     vzStatus(err.message || String(err), "fehler");
   } finally {
-    $("vz-start").disabled = gegner ? !zustand.vz.gegner.some(e => e.nr) : !vzListe().length;
+    vzKnoepfe(gegner ? !zustand.vz.gegner.some(e => e.nr) : !vzListe().length);
   }
+}
+
+async function verzeichnisPdf(art, werte, liste) {
+  await ladeMupdf();
+  const [normal, fett] = await Promise.all([ladeDatei("fonts/" + SCHRIFTEN.sans.normal), ladeDatei("fonts/" + SCHRIFTEN.sans.fett)]);
+  return erstelleVerzeichnisPdf(mupdf, { normal, fett }, art, werte, liste, RECHTSRAUM[zustand.recht].nrVorsatzVerzeichnis);
 }
 
 // ---------- Rechtsraum wechseln ----------
@@ -1371,7 +1386,8 @@ function init() {
   // Verzeichnis
   $("vz-kopf").addEventListener("submit", ev => ev.preventDefault());
   $("vz-kopf").addEventListener("input", ev => { if (ev.target.id === "vz-neu") vzZeichnen(); vzAutoSpeichern(); });
-  $("vz-start").addEventListener("click", vzErstellen);
+  $("vz-start").addEventListener("click", () => vzErstellen("docx"));
+  $("vz-pdf").addEventListener("click", () => vzErstellen("pdf"));
   $("vz-art-eigen").addEventListener("change", () => vzArtSetzen("eigen"));
   $("vz-art-gegner").addEventListener("change", () => vzArtSetzen("gegner"));
   $("vz-plus").addEventListener("click", gegnerZeileNeu);
