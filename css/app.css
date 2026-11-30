@@ -56,6 +56,7 @@ body {
   padding-block: 0 40px;
 }
 [hidden] { display: none !important; }
+::placeholder { color: var(--muted); opacity: 1; }
 a { color: inherit; text-underline-offset: 3px; }
 code { font-family: var(--font-mono); font-size: 0.92em; }
 .wrap { max-width: 1180px; margin: 0 auto; }
@@ -91,7 +92,7 @@ code { font-family: var(--font-mono); font-size: 0.92em; }
 .recht-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 16px; }
 .recht-zeile .feldtitel { font-size: 14px; }
 .segment.klein { min-width: 280px; }
-.segment.klein label { min-height: 40px; display: flex; align-items: center; justify-content: center; }
+.segment.klein label { min-height: 44px; }
 .ablage { position: relative; min-height: 240px; border: 2px dashed var(--line); border-radius: 16px; background: var(--surface); padding: 32px 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; transition: border-color 0.15s, background-color 0.15s; }
 .ablage:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .ablage.ziel { border-color: var(--accent); border-style: solid; background: var(--accent-soft); }
@@ -179,7 +180,7 @@ tr.beispiel td { color: var(--muted); font-style: italic; }
 .dz-vb { padding-top: 2px; }
 .dz-haupt { min-width: 0; display: grid; gap: 4px; }
 .dz-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 44px; }
-.nr-feld { width: 88px; min-height: 40px; font: 700 15px var(--font-stempel); padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
+.nr-feld { width: 88px; min-height: 44px; font: 700 15px var(--font-stempel); padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
 .dz-name { flex: 1 1 200px; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .dz-seiten { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .dz-info { display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 14px; color: var(--muted); }
@@ -209,7 +210,7 @@ tr.beispiel td { color: var(--muted); font-style: italic; }
 
 /* Vorschaubilder in der Liste und Groß-Ansicht */
 td.vb { padding-block: 5px; }
-.vb-knopf { display: block; width: 46px; min-height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 3px; background: var(--paper); cursor: zoom-in; overflow: hidden; }
+.vb-knopf { display: flex; align-items: center; width: 46px; min-height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 3px; background: var(--paper); cursor: zoom-in; overflow: hidden; }
 .vb-knopf img { display: block; width: 100%; height: auto; }
 .vb-knopf.leer { height: 65px; background: var(--fehler-bg); }
 .vb-knopf.leer:not(:disabled) { background: linear-gradient(90deg, var(--line) 25%, var(--bg) 50%, var(--line) 75%); background-size: 200% 100%; animation: schimmer 1.2s linear infinite; }
@@ -243,7 +244,7 @@ dialog.gross::backdrop { background: rgba(0, 0, 0, 0.55); }
 @media (prefers-reduced-motion: reduce) { .balken > div { transition: none; } }
 
 details.protokoll { margin-top: 14px; }
-details.protokoll summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+details.protokoll summary { cursor: pointer; color: var(--muted); font-size: 14px; min-height: 44px; display: flex; align-items: center; }
 details.protokoll pre { font: 12px/1.5 var(--font-mono); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px; max-height: 220px; overflow: auto; margin: 8px 0 0; white-space: pre-wrap; }
 
 /* Zustand FERTIG */
@@ -302,9 +303,10 @@ details.gruppe summary { cursor: pointer; min-height: 44px; display: flex; align
 }
 .zahlen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .zwei { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; }
-.farbe { width: 46px; height: 36px; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+.farbe { width: 52px; height: 44px; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
 /* Pipette: Schriftfarbe aus einem Bild */
 .pipette { display: grid; gap: 8px; justify-items: start; font-size: 14px; }
+.pipette > .textknopf, .pip-leiste .textknopf { min-height: 44px; }
 .pip-panel { width: 100%; display: grid; gap: 8px; }
 .pip-flaeche { position: relative; border: 1.5px dashed var(--line); border-radius: 8px; background: var(--bg); min-height: 110px; display: grid; place-items: center; padding: 8px; overflow: hidden; }
 .pip-flaeche.ziel { border-color: var(--accent); background: var(--accent-soft); }
@@ -378,7 +380,7 @@ details.gruppe summary { cursor: pointer; min-height: 44px; display: flex; align
 .vz-tabelle th:nth-child(4), .vz-tabelle td:nth-child(4) { width: 168px; }
 .vz-tabelle td { white-space: normal; vertical-align: middle; }
 .vz-status { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
-.vz-feld { width: 100%; font: inherit; font-size: 14px; padding: 4px 7px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: var(--ink); }
+.vz-feld { width: 100%; min-height: 44px; font: inherit; font-size: 14px; padding: 4px 8px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: var(--ink); }
 .vz-feld:hover { border-color: var(--line); }
 .vz-feld:focus { border-color: var(--accent); background: var(--bg); outline: none; }
 .vz-feld.nr { font: 700 14px var(--font-stempel); }
@@ -393,9 +395,9 @@ details.gruppe summary { cursor: pointer; min-height: 44px; display: flex; align
 .sym { width: 1.15em; height: 1.15em; flex: none; }
 /* Hinweise unter dem Stempeltext einer Zeile (Überdeckung, Versatz) */
 .zh .versatz { display: inline-flex; align-items: center; gap: 4px; }
-.zh .versatz input { width: 64px; min-height: 40px; font: 600 14px var(--font-mono); padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
+.zh .versatz input { width: 64px; min-height: 44px; font: 600 14px var(--font-mono); padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
 .textknopf.klein { font-size: 13px; }
-.weg { background: none; border: 0; color: var(--muted); font-size: 16px; line-height: 1; padding: 2px 6px; border-radius: 4px; margin-left: 2px; }
+.weg { background: none; border: 0; color: var(--muted); font-size: 18px; line-height: 1; min-width: 44px; min-height: 44px; padding: 0; border-radius: 6px; margin-left: 2px; }
 .weg:hover { color: var(--ink); background: var(--fehler-bg); }
 .karte.vz-gegner .nur-eigen { display: none !important; }
 .karte:not(.vz-gegner) .nur-gegner { display: none !important; }
@@ -411,7 +413,7 @@ details.gruppe summary { cursor: pointer; min-height: 44px; display: flex; align
 #vz-leiste .status { margin: 0; }
 #vz-leiste .status:empty { display: none; }
 #vz-leiste .leiste-knoepfe button { flex: 1 1 160px; }
-.vz-werkzeug input { width: 72px; min-height: 40px; font: 600 14px var(--font-mono); padding: 5px 7px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); color: var(--ink); }
+.vz-werkzeug input { width: 72px; min-height: 44px; font: 600 14px var(--font-mono); padding: 5px 7px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); color: var(--ink); }
 .vz-werkzeug .trennstrich { width: 1px; height: 20px; background: var(--line); }
 .knopfreihe { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 .ende { align-self: end; }
