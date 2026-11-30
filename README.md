@@ -36,6 +36,8 @@ Kostenloses Web-Werkzeug zum Stempeln von Beilagen (Österreich, „Beilage ./A�
 | `js/verzeichnis.js` | Verzeichnis, Dateinamen, Word- und PDF-Export |
 | `js/app.js` | Oberfläche |
 | `js/pipette.js` | Schriftfarbe aus einem Bild (Pipette) |
+| `js/aufgaben.js` | PDF-Aufgaben (lesen, Vorschau, prüfen, stempeln, PDF-Verzeichnis) |
+| `js/arbeiter.js` | Web Worker: führt die PDF-Aufgaben im Hintergrund aus, damit die Seite nie einfriert |
 | `vendor/mupdf/` | PDF-Engine MuPDF 1.28 (WebAssembly, AGPL) |
 | `vendor/jszip/` | JSZip 3.10.1 (MIT) |
 | `fonts/` | Liberation Fonts 2.1.5 (SIL OFL) |

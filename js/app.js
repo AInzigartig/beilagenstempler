@@ -180,12 +180,77 @@ function schriftPfad(e) {
   const s = SCHRIFTEN[e.schrift] || SCHRIFTEN.sans;
   return "fonts/" + (e.fett ? s.fett : s.normal);
 }
+// ---------- PDF-Arbeit im Hintergrund (Web Worker js/arbeiter.js) ----------
+// Eine Warteschlange mit Vorrang: 0 = Stempeln und Großansicht, 1 = Lesen, 2 = Vorschaubilder, 3 = Überdeckung.
+// Startet kein Worker oder lädt die Engine dort nicht, laufen dieselben Aufgaben (js/aufgaben.js) im Hauptthread,
+// Datei für Datei mit Pausen fürs Zeichnen.
+const arbeit = { w: null, lokal: false, schlange: [], aktiv: null, id: 0, engineBereit: false };
+
+function arbeiterHolen() {
+  if (arbeit.lokal) return null;
+  if (!arbeit.w) {
+    try {
+      arbeit.w = new Worker("js/arbeiter.js");
+      arbeit.w.onmessage = ev => arbeitAntwort(ev.data || {});
+      arbeit.w.onerror = ev => { if (ev && ev.preventDefault) ev.preventDefault(); aufLokalUmstellen(); };
+    } catch (_) {
+      arbeit.lokal = true;
+      return null;
+    }
+  }
+  return arbeit.w;
+}
+function aufLokalUmstellen() {
+  if (arbeit.lokal) return;
+  arbeit.lokal = true;
+  try { if (arbeit.w) arbeit.w.terminate(); } catch (_) {}
+  arbeit.w = null;
+  const j = arbeit.aktiv;
+  arbeit.aktiv = null;
+  if (j) arbeit.schlange.unshift(j);
+  arbeitWeiter();
+}
+function auftrag(art, daten, vorrang = 2) {
+  return new Promise((ok, nein) => {
+    const j = { id: ++arbeit.id, art, daten, vorrang, ok, nein };
+    let i = arbeit.schlange.findIndex(x => x.vorrang > vorrang);
+    if (i < 0) i = arbeit.schlange.length;
+    arbeit.schlange.splice(i, 0, j);
+    arbeitWeiter();
+  });
+}
+async function arbeitWeiter() {
+  if (arbeit.aktiv || !arbeit.schlange.length) return;
+  const j = arbeit.schlange.shift();
+  arbeit.aktiv = j;
+  const w = arbeiterHolen();
+  if (w) { w.postMessage({ id: j.id, art: j.art, daten: j.daten }); return; }
+  try { await ladeMupdf(); }
+  catch (_) { const f = new Error("Die PDF-Engine konnte nicht geladen werden."); f.engine = true; arbeitErledigt(j, false, f); return; }
+  arbeit.engineBereit = true;
+  try { arbeitErledigt(j, true, await AUFGABEN[j.art](mupdf, j.daten)); }
+  catch (err) { arbeitErledigt(j, false, err); }
+}
+function arbeitAntwort(m) {
+  const j = arbeit.aktiv;
+  if (!j || j.id !== m.id) return;
+  if (!m.ok && m.engine) { aufLokalUmstellen(); return; }   // im Hauptthread erneut versuchen
+  if (m.ok) arbeit.engineBereit = true;
+  arbeitErledigt(j, m.ok, m.ok ? m.erg : new Error(m.fehler || "Fehler"));
+}
+function arbeitErledigt(j, ok, x) {
+  if (arbeit.aktiv === j) arbeit.aktiv = null;
+  if (ok) j.ok(x); else j.nein(x);
+  setTimeout(arbeitWeiter, 0);   // Pause fürs Zeichnen zwischen zwei Aufgaben
+}
+
 async function vorladen() {
   try {
-    await ladeMupdf();
-    const pfade = ["vorlagen/verzeichnis.docx", "vorlagen/gegner.docx"];
-    for (const s of Object.values(SCHRIFTEN)) pfade.push("fonts/" + s.normal, "fonts/" + s.fett);
-    await Promise.all(pfade.map(ladeDatei));
+    // Schriften für die Anzeige (Stempeltext, Vorschau) gleich mitladen: danach braucht die Seite kein Netz mehr
+    const anzeige = document.fonts && document.fonts.load
+      ? ["Stempel Sans", "Stempel Serif", "Stempel Mono"].flatMap(f => [`400 16px "${f}"`, `700 16px "${f}"`]).map(x => document.fonts.load(x))
+      : [];
+    await Promise.all([auftrag("bereit", {}, 1), ladeDatei("vorlagen/verzeichnis.docx"), ladeDatei("vorlagen/gegner.docx"), ...anzeige]);
     $("bereit").hidden = false;
     zustand.allesGeladen = true;
     offlineAnzeigen();
@@ -621,10 +686,9 @@ function vbFreigeben(d) {
   if (d.vb) URL.revokeObjectURL(d.vb);
   d.vb = null; d.vbKey = null;
 }
-async function vbRendern(d, e, breitePx) {
+function vbRendern(d, e, breitePx, vorrang = 2) {
   const nr = vbNr(d, e);
-  const schrift = nr ? await ladeDatei(schriftPfad(e)) : null;
-  return vorschauPng(mupdf, await liesBytes(d.quelle), nr, e, schrift, breitePx, d.versatzMm || 0);
+  return auftrag("vorschau", { quelle: d.quelle, nr, e, schriftPfad: nr ? schriftPfad(e) : null, breitePx, versatz: d.versatzMm || 0 }, vorrang);
 }
 
 // ---------- Überdeckung: Stempel auf vorhandenem Inhalt ----------
@@ -793,8 +857,9 @@ function vbBeobachten() {
   vb.sichtbar.clear();
   vb.knoepfe.clear();
   vb.hinweise.clear();
+  vb.zuEintrag = new WeakMap();
   const knoepfe = [...document.querySelectorAll("#zeilen .vb-knopf")];
-  knoepfe.forEach((k, i) => { const d = zustand.eintraege[i]; if (d) vb.knoepfe.set(d, k); });
+  knoepfe.forEach((k, i) => { const d = zustand.eintraege[i]; if (d) { vb.knoepfe.set(d, k); vb.zuEintrag.set(k, d); } });
   document.querySelectorAll("#zeilen .zh").forEach((zh, i) => { const d = zustand.eintraege[i]; if (d) vb.hinweise.set(d, zh); });
   if (!("IntersectionObserver" in window)) {
     for (const d of vb.knoepfe.keys()) vb.sichtbar.add(d);
@@ -804,13 +869,28 @@ function vbBeobachten() {
   // ohne eigenes root: Zeilen, die im Tabellen-Rollbereich verdeckt sind, gelten als nicht sichtbar
   vb.beobachter = new IntersectionObserver(eintraege => {
     for (const x of eintraege) {
-      const d = zustand.eintraege[knoepfe.indexOf(x.target)];
+      const d = vb.zuEintrag.get(x.target);
       if (!d) continue;
       if (x.isIntersecting) vb.sichtbar.add(d); else vb.sichtbar.delete(d);
     }
     vbPlanen();
   }, { rootMargin: "100px 0px" });
   knoepfe.forEach(k => vb.beobachter.observe(k));
+}
+
+// Nur eine ersetzte Zeile neu beobachten (statt alle)
+function vbZeileBeobachten(d, li) {
+  const alt = vb.knoepfe.get(d);
+  const k = li.querySelector(".vb-knopf"), zh = li.querySelector(".zh");
+  if (k) { vb.knoepfe.set(d, k); if (vb.zuEintrag) vb.zuEintrag.set(k, d); }
+  if (zh) vb.hinweise.set(d, zh);
+  if (vb.beobachter) {
+    if (alt) vb.beobachter.unobserve(alt);
+    if (k) vb.beobachter.observe(k);
+  } else if (!("IntersectionObserver" in window)) {
+    vb.sichtbar.add(d);
+    vbPlanen();
+  }
 }
 
 function vbPlanen(ms = 250) {
@@ -822,7 +902,6 @@ async function vbAbarbeiten() {
   if (vb.laeuft) { vb.nochmal = true; return; }
   vb.laeuft = true;
   try {
-    await ladeMupdf();
     for (;;) {
       if (zustand.laeuft) break;            // beim Stempeln hat das Stempeln Vorrang
       const e = formularLesen();
@@ -833,7 +912,7 @@ async function vbAbarbeiten() {
         if (!u) break;
         const key = ueberSchluessel(u, e);
         let seite = 0;
-        try { seite = pruefeUeberdeckung(mupdf, await liesBytes(u.quelle), vbNr(u, e), e, await ladeDatei(schriftPfad(e)), u.versatzMm || 0); }
+        try { seite = await auftrag("ueberdeckung", { quelle: u.quelle, nr: vbNr(u, e), e, schriftPfad: schriftPfad(e), versatz: u.versatzMm || 0 }, 3); }
         catch (_) { seite = 0; }
         if (!zustand.eintraege.includes(u)) continue;
         u.ueber = seite; u.ueberKey = key;
@@ -879,9 +958,8 @@ async function grossZeigen(d) {
   if (!dlg.open) dlg.showModal();
   const e = formularLesen();
   try {
-    await ladeMupdf();
     const breite = Math.round(Math.min(860, window.innerWidth - 64) * pixelDichte());
-    const r = await vbRendern(d, e, breite);
+    const r = await vbRendern(d, e, breite, 0);
     if (vb.grossEintrag !== d || !dlg.open) return;
     vb.gross = URL.createObjectURL(new Blob([r.png], { type: "image/png" }));
     img.src = vb.gross;
@@ -918,10 +996,6 @@ function log(text) {
 }
 
 // ---------- Dateien übernehmen ----------
-async function liesBytes(quelle) {
-  const datei = quelle.getFile ? await quelle.getFile() : quelle;
-  return new Uint8Array(await datei.arrayBuffer());
-}
 
 async function uebernehmen(liste, modus, ordner, ordnerName) {
   liste.sort((a, b) => a.name.localeCompare(b.name, "de"));
@@ -955,31 +1029,58 @@ async function uebernehmen(liste, modus, ordner, ordnerName) {
   vzSichernSichtbar();
   if (!liste.length) { statusSetzen("Keine PDF-Dateien gefunden.", null, true); tabelleZeichnen(); vzZeichnen(); return; }
   tabelleZeichnen();
-  statusSetzen("Lese Seitenzahlen …");
-  try { await ladeMupdf(); }
-  catch (_) {
+  // Die Zeilen stehen sofort da; die Dateien warten in der Warteschlange, bis die PDF-Engine bereit ist.
+  const liste0 = zustand.eintraege;
+  const warten = setTimeout(() => { if (!arbeit.engineBereit && zustand.eintraege === liste0) statusSetzen("PDF-Engine wird vorbereitet …"); }, 400);
+  let engineFehler = false;
+  await Promise.all(liste0.map(d => auftrag("lesen", { quelle: d.quelle }, 1).then(r => {
+    if (r.fehler) { d.fehler = r.fehler; d.aktiv = false; }
+    else {
+      d.seiten = r.seiten;
+      // schon gestempelt? Dann beim Stempeln standardmäßig abgewählt (siehe wirksam)
+      d.gestempelt = r.gestempelt || null;
+      d.gestempeltAus = !!d.gestempelt;
+    }
+  }, err => {
+    if (err && err.engine) engineFehler = true;
+    else { d.fehler = "nicht lesbar"; d.aktiv = false; }
+  }).then(() => { if (zustand.eintraege === liste0) zeileErsetzen(d); })));
+  clearTimeout(warten);
+  if (zustand.eintraege !== liste0) return;
+  if (engineFehler) {
     hinweisZeigen("Die PDF-Engine konnte nicht geladen werden.", "Bitte laden Sie die Seite neu. Ihre Dateien bleiben unverändert.");
     statusSetzen("Die PDF-Engine konnte nicht geladen werden.", "fehler", true);
     return;
   }
-  for (const d of zustand.eintraege) {
-    let doc = null;
-    try {
-      doc = new mupdf.PDFDocument(await liesBytes(d.quelle));
-      if (doc.needsPassword()) { d.fehler = "passwortgeschützt"; d.aktiv = false; }
-      else {
-        d.seiten = doc.countPages();
-        // schon gestempelt? Dann beim Stempeln standardmäßig abgewählt (siehe wirksam)
-        try { d.gestempelt = vorhandenerStempel(doc); } catch (_) { d.gestempelt = null; }
-        d.gestempeltAus = !!d.gestempelt;
-      }
-    } catch (_) {
-      d.fehler = "nicht lesbar"; d.aktiv = false;
-    } finally {
-      try { if (doc) doc.destroy(); } catch (_) {}
-    }
+  tabelleNeuWennRuhig();
+}
+
+// Eine Zeile neu aufbauen, sobald ihre Datei gelesen ist (ohne Eingaben in anderen Zeilen zu stören)
+function zeileErsetzen(d) {
+  const i = zustand.eintraege.indexOf(d);
+  const alt = $("zeilen").children[i];
+  if (!alt) return;
+  const e = formularLesen();
+  if (alt.contains(document.activeElement)) {
+    const s = alt.querySelector(".dz-seiten");
+    if (s) s.textContent = d.fehler ? "" : (d.seiten != null ? `${d.seiten} S.` : "");
+    zeileAktualisieren(d);
+  } else {
+    const neu = zeileBauen(d, e, i, zielNamen(e));
+    alt.replaceWith(neu);
+    vbZeileBeobachten(d, neu);
   }
-  tabelleZeichnen();
+  zaehlerSetzen(e);
+  knopfSetzen(e, doppelte(e));
+}
+// Ganze Liste neu, aber nicht mitten in einer Eingabe
+function tabelleNeuWennRuhig() {
+  const a = document.activeElement;
+  if (a && $("zeilen").contains(a) && a.tagName === "INPUT" && a.type !== "checkbox") {
+    a.addEventListener("blur", () => setTimeout(tabelleZeichnen, 0), { once: true });
+  } else {
+    tabelleZeichnen();
+  }
 }
 
 async function ordnerLesen(handle) {
@@ -1067,10 +1168,8 @@ async function starten() {
   $("balken").style.width = "0";
   $("balken-box").hidden = false;
 
-  let schriftBytes = null;
   try {
-    await ladeMupdf();
-    if (e.seiten !== "keine") schriftBytes = await ladeDatei(schriftPfad(e));
+    await auftrag("bereit", {}, 0);
   } catch (_) {
     hinweisZeigen("Die PDF-Engine oder die Schrift konnte nicht geladen werden.", "Bitte laden Sie die Seite neu. Ihre Dateien bleiben unverändert.");
     statusSetzen("Die PDF-Engine oder die Schrift konnte nicht geladen werden.", "fehler", true);
@@ -1097,7 +1196,7 @@ async function starten() {
     d.lauf = "arbeit"; zeileAktualisieren(d);
     await new Promise(r => setTimeout(r, 0));
     try {
-      const r = bearbeitePdf(mupdf, await liesBytes(d.quelle), d.nr, e, schriftBytes, e.seiten === "keine" ? 0 : (d.versatzMm || 0));
+      const r = await auftrag("stempeln", { quelle: d.quelle, nr: d.nr, e, schriftPfad: e.seiten === "keine" ? null : schriftPfad(e), versatz: e.seiten === "keine" ? 0 : (d.versatzMm || 0) }, 0);
       const ziel = namen.get(d) || d.name;
       if (zielOrdner) await inOrdnerSchreiben(zielOrdner, ziel, r.bytes);
       else ergebnisse.push({ name: ziel, bytes: r.bytes });
@@ -1604,9 +1703,9 @@ async function vzErstellen(format) {
 }
 
 async function verzeichnisPdf(art, werte, liste) {
-  await ladeMupdf();
-  const [normal, fett] = await Promise.all([ladeDatei("fonts/" + SCHRIFTEN.sans.normal), ladeDatei("fonts/" + SCHRIFTEN.sans.fett)]);
-  return erstelleVerzeichnisPdf(mupdf, { normal, fett }, art, werte, liste, RECHTSRAUM[zustand.recht].nrVorsatzVerzeichnis);
+  // Nur einfache Werte an den Worker (keine Map/Set)
+  const zeilen = liste.map(({ nr, inhalt, vorgelegtMit }) => ({ nr, inhalt, vorgelegtMit }));
+  return auftrag("vzPdf", { art, werte, liste: zeilen, nrVorsatz: RECHTSRAUM[zustand.recht].nrVorsatzVerzeichnis }, 0);
 }
 
 // ---------- Rechtsraum wechseln ----------
