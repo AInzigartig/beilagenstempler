@@ -182,8 +182,8 @@
     <div class="karte" id="vz-karte">
       <div class="vz-titelzeile">
         <h1 id="h-vz" tabindex="-1">Beilagenverzeichnis</h1>
-        <span class="rechts" id="vz-zaehler"></span>
       </div>
+      <p class="vz-quelle" id="vz-quelle"><span id="vz-quelle-text"></span> <button type="button" class="textknopf" id="vz-ordner">Ordner wählen</button></p>
       <div class="segment vz-art" role="radiogroup" aria-label="Art des Verzeichnisses">
         <label><input type="radio" name="vz-art" id="vz-art-eigen" value="eigen" checked>Eigene <span data-begriff="mehrzahl">Beilagen</span></label>
         <label><input type="radio" name="vz-art" id="vz-art-gegner" value="gegner">Gegenseite (intern)</label>
@@ -203,7 +203,7 @@
           <tbody id="vz-zeilen"></tbody>
         </table>
       </div>
-      <div class="gegner-werkzeug nur-gegner">
+      <div class="vz-werkzeug">
         <button type="button" class="textknopf" id="vz-plus">+ Zeile</button>
         <span class="trennstrich" aria-hidden="true"></span>
         <label for="vz-von">Bereich anlegen von</label><input type="text" id="vz-von" placeholder="1">
@@ -211,16 +211,21 @@
         <button type="button" class="textknopf" id="vz-bereich">anlegen</button>
       </div>
       <p class="hinweis" id="vz-hinweis"></p>
-      <div class="aktion">
+      <div class="vz-listenknoepfe">
+        <button type="button" class="textknopf" id="vz-laden">Liste laden …</button>
+        <button type="button" class="textknopf" id="vz-sichern">Liste herunterladen</button>
+        <button type="button" class="textknopf" id="vz-leeren">Liste leeren</button>
+        <input type="file" id="vz-in" accept=".json,application/json" hidden>
+      </div>
+    </div>
+    <div class="aktionsleiste" id="vz-leiste">
+      <div class="leiste-status">
+        <p class="status" id="vz-zaehler"></p>
         <p class="status voll" id="vz-status" role="status"></p>
-        <div class="knopfreihe">
-          <button type="button" class="textknopf" id="vz-laden">Liste laden …</button>
-          <button type="button" class="textknopf" id="vz-sichern">Liste herunterladen</button>
-          <button type="button" class="textknopf" id="vz-leeren">Liste leeren</button>
-          <input type="file" id="vz-in" accept=".json,application/json" hidden>
-          <button type="button" class="primaer" id="vz-start" disabled>Word-Verzeichnis erstellen</button>
-          <button type="button" class="zweit" id="vz-pdf" disabled>als PDF</button>
-        </div>
+      </div>
+      <div class="leiste-knoepfe">
+        <button type="button" class="zweit gross" id="vz-pdf" disabled>Als PDF erstellen</button>
+        <button type="button" class="primaer gross" id="vz-start" disabled>Als Word erstellen</button>
       </div>
     </div>
   </section>

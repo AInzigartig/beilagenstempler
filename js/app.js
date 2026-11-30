@@ -1203,7 +1203,7 @@ function vzArtTexte() {
     : "Sichern Sie die Liste mit „Liste herunterladen“ und laden Sie sie beim nächsten Schriftsatz wieder. Mit „Ordner wählen“ (Edge, Chrome) geschieht das automatisch im Ordner.";
   $("vz-hinweis").textContent = gegner
     ? `Für das Verzeichnis der Gegenseite braucht es keine PDFs: Zeilen mit „+ Zeile“ oder als Bereich anlegen (z.B. ${b.bereichBeispiel}) und ausfüllen. ${sichern}`
-    : `Der Inhalt wird aus dem Dateinamen vorgeschlagen und lässt sich direkt in der Tabelle ändern. Beim nächsten Schriftsatz kommen nur die neuen ${b.mehrzahl} dazu. ${sichern}`;
+    : `Der Inhalt wird aus dem Dateinamen vorgeschlagen und lässt sich direkt in der Tabelle ändern. Ohne PDFs legen Sie Zeilen mit „+ Zeile“ oder als Bereich an. Beim nächsten Schriftsatz kommen nur die neuen ${b.mehrzahl} dazu. ${sichern}`;
 }
 
 function vzArtSetzen(art) {
@@ -1227,9 +1227,13 @@ function zahlZuBuchstaben(n) { let s = ""; while (n > 0) { const r = (n - 1) % 2
 function gegnerSortiert() { return [...zustand.vz.gegner].sort((a, b) => vergleiche(a.nr || null, b.nr || null)); }
 
 function naechsteNr() {
-  const mitNr = gegnerSortiert().filter(e => e.nr);
-  if (!mitNr.length) return zustand.recht === "at" ? "1" : "";
-  const letzte = mitNr[mitNr.length - 1].nr;
+  return naechsteNrAus(zustand.vz.gegner.map(e => e.nr), zustand.recht === "at" ? "1" : "");
+}
+// nächste Bezeichnung nach der höchsten vorhandenen (1, 2 … / K 1, K 2 … / A, B …); leer: Startwert
+function naechsteNrAus(nrs, start) {
+  const mitNr = nrs.filter(Boolean).sort(vergleiche);
+  if (!mitNr.length) return start;
+  const letzte = mitNr[mitNr.length - 1];
   let m;
   if (/^\d+$/.test(letzte)) return String(parseInt(letzte, 10) + 1);
   if ((m = /^([A-Z]{1,3}) (\d+)$/.exec(letzte))) return `${m[1]} ${parseInt(m[2], 10) + 1}`;
@@ -1310,6 +1314,37 @@ function bereichFolge(vonRoh, bisRoh) {
   return folge.length > 300 ? [] : folge;
 }
 
+// Eigenes Verzeichnis ohne PDFs: Zeilen von Hand anlegen
+function eigenZeileNeu() {
+  const vorhanden = vzListe().map(e => e.nr);
+  let nr = naechsteNrAus(vorhanden, zustand.recht === "at" ? "A" : "K 1");
+  for (let k = 1; !nr || vorhanden.includes(nr); k++) nr = `X${k}`;
+  zustand.vz.gespeichert.set(nr, { nr, inhalt: "", vorgelegtMit: $("vz-neu").value.trim(), datei: "" });
+  vzAutoSpeichern(); vzZeichnen();
+  const ziel = $(`vz-inhalt-${vzListe().findIndex(e => e.nr === nr)}`);
+  if (ziel) ziel.focus();
+}
+function eigenBereich() {
+  const folge = bereichFolge($("vz-von").value, $("vz-bis").value);
+  if (!folge.length) { vzStatus(B().bereichFehler, "warnung"); return; }
+  const vorhanden = new Set(vzListe().map(e => e.nr));
+  const vm = $("vz-neu").value.trim();
+  let neu = 0;
+  for (const nr of folge) if (!vorhanden.has(nr)) { zustand.vz.gespeichert.set(nr, { nr, inhalt: "", vorgelegtMit: vm, datei: "" }); neu++; }
+  vzStatus(neu ? `${neu} Zeilen angelegt.` : "Alle Zeilen in diesem Bereich gibt es schon.", neu ? "ok" : null);
+  vzAutoSpeichern(); vzZeichnen();
+}
+
+function vzQuelleSetzen() {
+  const gegner = zustand.vz.art === "gegner";
+  $("vz-quelle").hidden = gegner;
+  const n = zustand.eintraege.length;
+  $("vz-quelle-text").textContent = n
+    ? `${n} ${n === 1 ? "PDF" : "PDFs"}${zustand.ordnerName ? ` aus „${zustand.ordnerName}“` : ""} übernommen.`
+    : `Ohne PDFs: Zeilen mit „+ Zeile“ anlegen, eine Liste laden oder die ${B().mehrzahl} aus einem Ordner übernehmen.`;
+  $("vz-ordner").hidden = n > 0 && zustand.modus === "ordner";
+}
+
 function gegnerBereich() {
   const folge = bereichFolge($("vz-von").value, $("vz-bis").value);
   if (!folge.length) { vzStatus(B().bereichFehler, "warnung"); return; }
@@ -1348,6 +1383,7 @@ function vzListe() {
 }
 
 function vzZeichnen() {
+  vzQuelleSetzen();
   if (zustand.vz.art === "gegner") { gegnerZeichnen(); return; }
   const tb = $("vz-zeilen");
   const liste = vzListe();
@@ -1371,8 +1407,12 @@ function vzZeichnen() {
     };
     const tdS = zelle(null);
     const box = document.createElement("span"); box.className = "vz-status"; tdS.appendChild(box);
+    const vonHand = !e.imOrdner && !e.datei;
     if (!e.imOrdner) {
-      const c = document.createElement("span"); c.className = "chip fern"; c.textContent = "nicht da"; c.title = "In der Liste, aber keine passende PDF"; box.appendChild(c);
+      const c = document.createElement("span"); c.className = "chip fern";
+      c.textContent = vonHand ? "von Hand" : "nicht da";
+      c.title = vonHand ? "Von Hand angelegt, ohne PDF" : "In der Liste, aber keine passende PDF";
+      box.appendChild(c);
       const x = document.createElement("button"); x.type = "button"; x.className = "weg"; x.textContent = "×";
       x.title = "Aus dem Verzeichnis entfernen"; x.setAttribute("aria-label", `${B().anzeige(e.nr)} aus dem Verzeichnis entfernen`);
       x.addEventListener("click", () => { zustand.vz.gespeichert.delete(e.nr); zustand.vz.bekannt.delete(e.nr); vzAutoSpeichern(); vzZeichnen(); });
@@ -1380,7 +1420,25 @@ function vzZeichnen() {
     } else if (e.neu && zustand.vz.bekannt.size) {
       const c = document.createElement("span"); c.className = "chip neu"; c.textContent = "neu"; box.appendChild(c);
     }
-    tr.append(zelle(B().anzeige(e.nr)), feld(e.inhalt, "inhalt", "Inhalt"), feld(e.vorgelegtMit, "vorgelegtMit", "Vorgelegt mit"), tdS);
+    let tdNr = zelle(B().anzeige(e.nr));
+    if (vonHand) {
+      // von Hand angelegte Zeilen: Bezeichnung änderbar
+      tdNr = document.createElement("td");
+      const inp = document.createElement("input");
+      inp.type = "text"; inp.className = "vz-feld nr"; inp.id = `vz-nr-${i}`; inp.value = B().anzeige(e.nr);
+      inp.setAttribute("aria-label", `Bezeichnung, Zeile ${i + 1}`);
+      inp.addEventListener("change", () => {
+        const v = nrSauber(inp.value);
+        if (v && v !== e.nr && !vzListe().some(x => x.nr === v)) {
+          const alt = zustand.vz.gespeichert.get(e.nr) || { nr: e.nr, inhalt: e.inhalt, vorgelegtMit: e.vorgelegtMit, datei: "" };
+          zustand.vz.gespeichert.delete(e.nr); zustand.vz.bekannt.delete(e.nr);
+          zustand.vz.gespeichert.set(v, { ...alt, nr: v });
+          vzAutoSpeichern(); vzZeichnen();
+        } else inp.value = B().anzeige(e.nr);
+      });
+      tdNr.appendChild(inp);
+    }
+    tr.append(tdNr, feld(e.inhalt, "inhalt", "Inhalt"), feld(e.vorgelegtMit, "vorgelegtMit", "Vorgelegt mit"), tdS);
     tb.appendChild(tr);
   });
   const neu = zustand.vz.bekannt.size ? liste.filter(e => e.neu && e.imOrdner).length : 0;
@@ -1763,9 +1821,10 @@ function init() {
   $("vz-pdf").addEventListener("click", () => vzErstellen("pdf"));
   $("vz-art-eigen").addEventListener("change", () => vzArtSetzen("eigen"));
   $("vz-art-gegner").addEventListener("change", () => vzArtSetzen("gegner"));
-  $("vz-plus").addEventListener("click", gegnerZeileNeu);
-  $("vz-bereich").addEventListener("click", gegnerBereich);
-  ["vz-von", "vz-bis"].forEach(id => $(id).addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); gegnerBereich(); } }));
+  $("vz-plus").addEventListener("click", () => (zustand.vz.art === "gegner" ? gegnerZeileNeu() : eigenZeileNeu()));
+  $("vz-bereich").addEventListener("click", () => (zustand.vz.art === "gegner" ? gegnerBereich() : eigenBereich()));
+  $("vz-ordner").addEventListener("click", ordnerWaehlen);
+  ["vz-von", "vz-bis"].forEach(id => $(id).addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); $("vz-bereich").click(); } }));
   $("vz-laden").addEventListener("click", () => $("vz-in").click());
   $("vz-in").addEventListener("change", async ev => {
     const f = ev.target.files[0]; ev.target.value = "";
