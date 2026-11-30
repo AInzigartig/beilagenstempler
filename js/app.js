@@ -241,6 +241,7 @@ function neuBeginnen() {
   zustand.doppeltBestaetigt = false;
   $("log").textContent = "";
   $("balken").style.width = "0";
+  $("balken-box").hidden = true;
   statusSetzen("");
   hinweisWeg();
   tabelleZeichnen();
@@ -457,98 +458,111 @@ function zelle(text, klasse) {
   return td;
 }
 
+function el(tag, klasse, text) {
+  const x = document.createElement(tag);
+  if (klasse) x.className = klasse;
+  if (text != null) x.textContent = text;
+  return x;
+}
+
+// Einstellungen in einer Zeile, z.B. „Beilage ./A, 1“ rechts oben, 22 pt fett, jede Seite mit Seitenzahl
+function einstText(e) {
+  if (e.seiten === "keine") return "kein Stempel, nur Markierungen und Kommentare einbrennen";
+  const beispiel = `„${e.vorsatz}${B().beispielNr}${e.seiten === "nummeriert" ? ", 1" : ""}“`;
+  const seiten = { nummeriert: "jede Seite mit Seitenzahl", alle: "jede Seite ohne Seitenzahl", erste: "nur erste Seite" }[e.seiten];
+  const teile = [`${beispiel} ${e.position} oben`, `${e.schriftgroesse} pt${e.fett ? " fett" : ""}`, seiten];
+  if (e.dateinamen) teile.push("Dateinamen vereinheitlicht");
+  return teile.join(", ");
+}
+
 function tabelleZeichnen() {
   const e = formularLesen();
-  const tb = $("zeilen");
-  tb.textContent = "";
-  const knopf = $("btn-start");
-  const grundText = e.seiten === "keine" ? "Einbrennen" : e.einbrennen ? "Einbrennen + Stempeln" : "Stempeln";
-
-  if (!zustand.eintraege.length) {
-    for (const b of B().beispiele) {
-      const tr = document.createElement("tr");
-      tr.className = "beispiel";
-      const tdA = zelle(null);
-      const m = document.createElement("span"); m.className = "marke"; m.textContent = "Beispiel"; tdA.appendChild(m);
-      const tdV = zelle(null, "vb");
-      const platz = document.createElement("span"); platz.className = "vb-platz"; tdV.appendChild(platz);
-      tr.append(tdA, tdV, zelle(b.nr),zelle(String(b.seiten), "zahl"), zelle(stempelVorschau({ ...b, aktiv: true }, e), "stempel"), zelle(b.name, "datei"));
-      tb.appendChild(tr);
-    }
-    $("zaehler").textContent = "";
-    $("hinweis-erkennung").hidden = false;
-    knopf.textContent = grundText;
-    knopf.disabled = true;
-    return;
-  }
-
+  const liste = $("zeilen");
+  liste.textContent = "";
+  $("einst-text").textContent = einstText(e);
   const dop = doppelte(e);
+  $("liste-leer").hidden = zustand.eintraege.length > 0 || !zustand.quelleGewaehlt;
+  liste.hidden = !zustand.eintraege.length;
   const namen = zielNamen(e);
-  zustand.eintraege.forEach((d, i) => {
-    const tr = document.createElement("tr");
-    if (!wirksam(d, e)) tr.classList.add("aus");
-    else if (d.nr && dop.has(d.nr)) tr.classList.add("doppelt");
-
-    const tdA = zelle(null);
-    const cb = document.createElement("input");
-    cb.type = "checkbox"; cb.id = "akt-" + i;
-    cb.checked = wirksam(d, e);
-    cb.disabled = zustand.laeuft || !!d.fehler;
-    cb.setAttribute("aria-label", "Bearbeiten: " + d.name);
-    cb.addEventListener("change", () => {
-      if (cb.checked && !d.nr && formularLesen().seiten !== "keine") { cb.checked = false; $("nr-" + i).focus(); return; }
-      d.aktiv = cb.checked; d.gestempeltAus = false; zustand.doppeltBestaetigt = false; tabelleZeichnen();
-    });
-    tdA.appendChild(cb);
-
-    const tdN = zelle(null);
-    const inp = document.createElement("input");
-    inp.type = "text"; inp.className = "nr-feld"; inp.id = "nr-" + i; inp.value = d.nr || "";
-    inp.placeholder = "–"; inp.disabled = zustand.laeuft;
-    inp.setAttribute("aria-label", "Bezeichnung für " + d.name);
-    inp.addEventListener("change", () => {
-      const v = nrSauber(inp.value);
-      d.nr = v || null; d.manuell = true;
-      if (v && !d.fehler) d.aktiv = true;
-      zustand.doppeltBestaetigt = false;
-      sortiereEintraege(); tabelleZeichnen(); vzZeichnen();
-    });
-    tdN.appendChild(inp);
-
-    const tdD = zelle(d.name, "datei");
-    if (d.gestempelt) {
-      const c = chip("warn", "bereits gestempelt?");
-      c.classList.add("gestempelt");
-      c.title = `Auf Seite 1 steht schon „${d.gestempelt}“ (oben auf der Seite oder als Stempel-Kommentar). ` +
-        (e.seiten === "keine" ? "Beim reinen Einbrennen bleibt die Datei ausgewählt." : "Zum Stempeln trotzdem ankreuzen.");
-      tdD.append(" ", c);
-    }
-    if (namen.has(d)) {
-      const nn = document.createElement("div");
-      nn.className = "neuer-name";
-      nn.textContent = "→ " + namen.get(d);
-      nn.title = "Name der gestempelten Datei";
-      tdD.appendChild(nn);
-    }
-    if (d.fehler) tdD.title = d.fehler;
-    tr.append(tdA, vbZelle(d, e), tdN, zelle(d.fehler ? "?" : (d.seiten ?? "…"), "zahl"), stempelZelle(d, e, i), tdD);
-    tb.appendChild(tr);
-  });
+  zustand.eintraege.forEach((d, i) => liste.appendChild(zeileBauen(d, e, i, namen)));
   vbBeobachten();
   zaehlerSetzen(e);
-
   $("hinweis-erkennung").hidden = e.seiten === "keine" || zustand.eintraege.every(d => d.nr || d.fehler);
-  const aktiv = zustand.eintraege.filter(d => wirksam(d, e)).length;
-  if (!zustand.laeuft) {
-    knopf.disabled = aktiv === 0;
-    if (dop.size && !zustand.doppeltBestaetigt) {
-      statusSetzen(`Doppelt vergeben: ${[...dop].sort(vergleiche).join(", ")}. Bitte korrigieren oder trotzdem fortfahren.`, "warnung");
-      knopf.textContent = "Trotzdem fortfahren";
-    } else {
-      knopf.textContent = grundText;
-      if (!$("status").dataset.fest) statusSetzen(aktiv ? `Bereit: ${aktiv} PDFs.` : "Keine Datei ausgewählt.");
-    }
+  knopfSetzen(e, dop);
+}
+
+function zeileBauen(d, e, i, namen) {
+  const li = el("li", "dz");
+  if (d.fehler) li.classList.add("ist-fehler");
+  else if (!wirksam(d, e)) li.classList.add("aus");
+
+  // Auswahl (Klickfläche 44 × 44 px über das Label)
+  const wahl = el("label", "dz-wahl");
+  const cb = document.createElement("input");
+  cb.type = "checkbox"; cb.id = "akt-" + i;
+  cb.checked = wirksam(d, e);
+  cb.disabled = zustand.laeuft || !!d.fehler;
+  cb.setAttribute("aria-label", `${d.name} ${e.seiten === "keine" ? "einbrennen" : "stempeln"}`);
+  cb.addEventListener("change", () => {
+    if (cb.checked && !d.nr && formularLesen().seiten !== "keine") { cb.checked = false; $("nr-" + i).focus(); return; }
+    d.aktiv = cb.checked; d.gestempeltAus = false; zustand.doppeltBestaetigt = false; tabelleZeichnen();
+    const neu = $("akt-" + zustand.eintraege.indexOf(d)); if (neu) neu.focus();
+  });
+  wahl.appendChild(cb);
+
+  const vbBox = el("div", "dz-vb");
+  vbBox.appendChild(vbZelle(d, e));
+
+  const haupt = el("div", "dz-haupt");
+  const kopf = el("div", "dz-kopf");
+  const inp = document.createElement("input");
+  inp.type = "text"; inp.className = "nr-feld"; inp.id = "nr-" + i; inp.value = d.nr || "";
+  inp.placeholder = "–"; inp.disabled = zustand.laeuft;
+  inp.setAttribute("aria-label", "Bezeichnung für " + d.name);
+  inp.addEventListener("change", () => {
+    const v = nrSauber(inp.value);
+    d.nr = v || null; d.manuell = true;
+    if (v && !d.fehler) d.aktiv = true;
+    zustand.doppeltBestaetigt = false;
+    sortiereEintraege(); tabelleZeichnen(); vzZeichnen();
+  });
+  const name = el("span", "dz-name", d.name);
+  const seiten = el("span", "dz-seiten");
+  if (d.fehler) seiten.textContent = "";
+  else if (d.seiten == null) { seiten.appendChild(el("span", "skelett")); seiten.appendChild(el("span", "nur-sr", "Seitenzahl wird gelesen")); }
+  else seiten.textContent = `${d.seiten} S.`;
+  kopf.append(inp, name, seiten);
+
+  const info = el("div", "dz-info");
+  const st = stempelVorschau(d, e);
+  if (!d.fehler && st && e.seiten !== "keine") {
+    const z = el("span", null, "Stempel: ");
+    z.appendChild(el("span", "stempeltext", st));
+    info.appendChild(z);
   }
+  if (namen.has(d)) {
+    const nn = el("span", "neuer-name", "→ " + namen.get(d));
+    nn.title = "Name der gestempelten Datei";
+    info.appendChild(nn);
+  }
+  if (!info.childNodes.length) info.hidden = true;
+
+  const zh = el("div", "zh");
+  haupt.append(kopf, info, zh);
+  zhFuellen(zh, d, e, i);
+  li.append(wahl, vbBox, haupt);
+  return li;
+}
+
+// Hauptknopf: „Stempeln und speichern“ (Ordner) bzw. „… herunterladen“; bei doppelten Bezeichnungen „Trotzdem …“
+function knopfSetzen(e, dop) {
+  const knopf = $("btn-start");
+  const verb = e.seiten === "keine" ? "Einbrennen" : "Stempeln";
+  const ziel = zustand.modus === "ordner" ? "speichern" : "herunterladen";
+  const aktiv = zustand.eintraege.filter(d => wirksam(d, e)).length;
+  if (zustand.laeuft) return;
+  knopf.disabled = aktiv === 0;
+  knopf.textContent = dop.size && !zustand.doppeltBestaetigt ? `Trotzdem ${verb.toLowerCase()}` : `${verb} und ${ziel}`;
 }
 
 // ---------- Vorschaubilder: erste Seite mit Stempel ----------
@@ -586,17 +600,6 @@ function ueberAktuell(d, e) {
   return k !== null && d.ueberKey === k ? d.ueber : null;
 }
 
-function stempelZelle(d, e, i) {
-  const td = zelle(null, "stempel");
-  if (d.fehler) td.appendChild(chip("fehler", `${d.fehler}, wird übersprungen`));
-  else td.appendChild(document.createTextNode(stempelVorschau(d, e)));
-  const zh = document.createElement("div");
-  zh.className = "zh";
-  td.appendChild(zh);
-  zhFuellen(zh, d, e, i);
-  return td;
-}
-
 function zhFuellen(zh, d, e, i) {
   // Fokus behalten, wenn das Prüfergebnis die Bedienelemente neu aufbaut
   const fokus = zh.contains(document.activeElement) ? document.activeElement.id : null;
@@ -604,33 +607,119 @@ function zhFuellen(zh, d, e, i) {
   if (fokus && $(fokus)) $(fokus).focus();
 }
 
+const WAS_TUN = {
+  "passwortgeschützt": "Öffnen Sie die Datei in Ihrem PDF-Programm, entfernen Sie den Kennwortschutz und speichern Sie eine Kopie. Diese Kopie können Sie hier stempeln.",
+  "nicht lesbar": "Die Datei ist beschädigt oder kein PDF. Öffnen Sie sie und speichern Sie sie erneut als PDF (z.B. über „Drucken“ und „Als PDF speichern“).",
+};
+
+// Warnungen einer Zeile (für Chips und Zähler)
+function zeilenWarnungen(d, e, dop) {
+  const w = [];
+  if (d.fehler || d.seiten == null) return w;
+  const keine = e.seiten === "keine";
+  if (d.gestempelt && d.gestempeltAus && !keine) w.push("gestempelt");
+  if (!keine && !d.nr) w.push("nr");
+  if (!keine && d.nr && wirksam(d, e) && dop.has(d.nr)) w.push("doppelt");
+  if (ueberAktuell(d, e)) w.push("ueber");
+  return w;
+}
+
 function zhAufbauen(zh, d, e, i) {
   zh.textContent = "";
   zh.dataset.i = i;
-  const ueber = ueberAktuell(d, e);
-  const versatz = d.versatzMm || 0;
-  if (!vbNr(d, e) || (!ueber && !versatz)) { zh.hidden = true; return; }
-  zh.hidden = false;
-  if (ueber) {
-    const c = chip("warn", "Stempel überdeckt Inhalt");
-    c.title = `auf Seite ${ueber}`;
-    zh.appendChild(c);
+  const zeile = (...teile) => { const z = el("div", "zh-eintrag"); z.append(...teile); zh.appendChild(z); return z; };
+  const aktion = (text, id, label, fn) => {
+    const k = el("button", "textknopf klein", text);
+    k.type = "button"; k.id = id; k.disabled = zustand.laeuft;
+    k.setAttribute("aria-label", label);
+    k.addEventListener("click", fn);
+    return k;
+  };
+  // während und nach dem Stempeln: Fortschritt je Datei
+  if (d.lauf === "wartet") { zeile(chip("info", "wartet")); return; }
+  if (d.lauf === "arbeit") { zeile(chip("info", e.seiten === "keine" ? "wird eingebrannt …" : "wird gestempelt …")); return; }
+  if (d.lauf === "fertig") { zeile(chip("ok", e.seiten === "keine" ? "eingebrannt" : "gestempelt")); return; }
+  if (d.lauf === "fehler") { zeile(chip("fehler", "nicht verarbeitet, siehe Protokoll")); return; }
+
+  if (d.fehler) {
+    zeile(chip("fehler", `${d.fehler}, wird übersprungen`));
+    if (WAS_TUN[d.fehler]) {
+      const det = el("details", "was-tun");
+      det.append(el("summary", null, "Was tun?"), el("p", null, WAS_TUN[d.fehler]));
+      zh.appendChild(det);
+    }
+    return;
   }
-  const lab = document.createElement("label");
-  lab.className = "versatz";
-  lab.append(document.createTextNode("tiefer "));
-  const inp = document.createElement("input");
-  inp.type = "number"; inp.min = "0"; inp.max = "150"; inp.step = "1"; inp.id = "versatz-" + i;
-  inp.value = String(versatz); inp.disabled = zustand.laeuft;
-  inp.setAttribute("aria-label", "Stempel tiefer setzen in mm: " + d.name);
-  inp.addEventListener("change", () => versatzSetzen(d, inp.value, inp.id));
-  lab.append(inp, document.createTextNode(" mm"));
-  const plus = document.createElement("button");
-  plus.type = "button"; plus.className = "textknopf klein"; plus.id = "tiefer-" + i;
-  plus.textContent = "+5 mm"; plus.disabled = zustand.laeuft;
-  plus.setAttribute("aria-label", "Stempel 5 mm tiefer: " + d.name);
-  plus.addEventListener("click", () => versatzSetzen(d, versatz + 5, plus.id));
-  zh.append(lab, plus);
+  if (d.seiten == null) { zeile(chip("info", "wird gelesen …")); return; }
+
+  const e2 = e, keine = e.seiten === "keine";
+  const dop = doppelte(e2);
+  const warn = zeilenWarnungen(d, e2, dop);
+  const anzeige = d.nr ? B().anzeige(d.nr) : "";
+
+  if (d.gestempelt) {
+    const titel = `Auf Seite 1 steht schon „${d.gestempelt}“ (oben auf der Seite oder als Stempel-Kommentar).`;
+    if (warn.includes("gestempelt")) {
+      const c = chip("warn", "bereits gestempelt?"); c.classList.add("gestempelt"); c.title = titel;
+      zeile(c, aktion("trotzdem stempeln", "trotzdem-" + i, `${d.name} trotzdem stempeln`, () => {
+        d.gestempeltAus = false; d.aktiv = true; zustand.doppeltBestaetigt = false; tabelleZeichnen();
+        const k = $("akt-" + zustand.eintraege.indexOf(d)); if (k) k.focus();
+      }));
+    } else {
+      const c = chip("info", keine ? "bereits gestempelt, wird eingebrannt" : "bereits gestempelt?"); c.classList.add("gestempelt"); c.title = titel;
+      zeile(c);
+    }
+  }
+  if (warn.includes("nr")) {
+    zeile(chip("warn", "Bezeichnung fehlt"), aktion("jetzt eintragen", "eintragen-" + i, `Bezeichnung für ${d.name} jetzt eintragen`, () => $("nr-" + i).focus()));
+  }
+  if (warn.includes("doppelt")) {
+    zeile(chip("warn", `${anzeige} doppelt vergeben`), aktion("ändern", "aendern-" + i, `Bezeichnung ${anzeige} für ${d.name} ändern`, () => { $("nr-" + i).focus(); $("nr-" + i).select(); }));
+  }
+  const ueber = ueberAktuell(d, e2);
+  const versatz = d.versatzMm || 0;
+  if (vbNr(d, e2) && (ueber || versatz)) {
+    const teile = [];
+    if (ueber) { const c = chip("warn", "überdeckt Inhalt"); c.title = `Der Stempel liegt auf Seite ${ueber} über Text oder Grafik.`; teile.push(c); }
+    teile.push(aktion("+5 mm", "tiefer-" + i, `Stempel für ${d.name} 5 mm tiefer setzen`, () => versatzSetzen(d, versatz + 5, "tiefer-" + i)));
+    const lab = el("label", "versatz");
+    lab.append("tiefer ");
+    const inp = document.createElement("input");
+    inp.type = "number"; inp.min = "0"; inp.max = "150"; inp.step = "1"; inp.id = "versatz-" + i;
+    inp.value = String(versatz); inp.disabled = zustand.laeuft;
+    inp.setAttribute("aria-label", "Stempel tiefer setzen in mm: " + d.name);
+    inp.addEventListener("change", () => versatzSetzen(d, inp.value, inp.id));
+    lab.append(inp, " mm");
+    teile.push(lab);
+    zeile(...teile);
+  }
+  if (!warn.length) {
+    if (wirksam(d, e2)) zeile(chip("ok", "bereit"));
+    else if (!d.aktiv) zeile(chip("info", "nicht ausgewählt"));
+  }
+}
+
+// Zähler in der Aktionsleiste: „7 bereit, 1 Warnung, 1 übersprungen“
+function zaehlerSetzen(e) {
+  if (zustand.laeuft || $("status").dataset.fest) return;
+  if (!zustand.eintraege.length) { statusSetzen(zustand.quelleGewaehlt ? "Keine PDF-Dateien gefunden." : ""); return; }
+  const dop = doppelte(e);
+  const bereit = zustand.eintraege.filter(d => wirksam(d, e)).length;
+  const warn = zustand.eintraege.filter(d => zeilenWarnungen(d, e, dop).length).length;
+  const weg = zustand.eintraege.filter(d => d.fehler).length;
+  const aus = zustand.eintraege.filter(d => !d.fehler && !d.aktiv && !d.gestempeltAus).length;
+  const lesen = zustand.eintraege.filter(d => !d.fehler && d.seiten == null).length;
+  const teile = [`${bereit} bereit`];
+  if (warn) teile.push(`${warn} ${warn === 1 ? "Warnung" : "Warnungen"}`);
+  if (weg) teile.push(`${weg} übersprungen`);
+  if (aus) teile.push(`${aus} nicht ausgewählt`);
+  if (lesen) teile.push(`${lesen} ${lesen === 1 ? "wird" : "werden"} gelesen`);
+  statusSetzen(teile.join(", "));
+}
+
+function zeileAktualisieren(d) {
+  const zh = vb.hinweise.get(d);
+  if (zh && zh.isConnected) zhFuellen(zh, d, formularLesen(), +zh.dataset.i);
 }
 
 function versatzSetzen(d, wert, fokusId) {
@@ -641,19 +730,7 @@ function versatzSetzen(d, wert, fokusId) {
   if (f) f.focus();
 }
 
-function zaehlerSetzen(e) {
-  if (!zustand.eintraege.length) { $("zaehler").textContent = ""; return; }
-  const aktiv = zustand.eintraege.filter(d => wirksam(d, e)).length;
-  const ueber = zustand.eintraege.filter(d => ueberAktuell(d, e)).length;
-  const gest = zustand.eintraege.filter(d => d.gestempelt).length;
-  const weg = zustand.eintraege.filter(d => d.fehler).length;
-  $("zaehler").textContent = `${zustand.eintraege.length} PDFs, ${aktiv} ausgewählt` +
-    (gest ? `, ${gest} bereits gestempelt?` : "") + (ueber ? `, ${ueber} mit überdecktem Inhalt` : "") +
-    (weg ? `, ${weg} übersprungen` : "");
-}
-
 function vbZelle(d, e) {
-  const td = zelle(null, "vb");
   const k = document.createElement("button");
   k.type = "button"; k.className = "vb-knopf";
   k.setAttribute("aria-label", "Vorschau vergrößern: " + d.name);
@@ -662,8 +739,7 @@ function vbZelle(d, e) {
   k.appendChild(img);
   vbBildSetzen(k, d, e);
   k.addEventListener("click", () => grossZeigen(d));
-  td.appendChild(k);
-  return td;
+  return k;
 }
 function vbBildSetzen(k, d, e) {
   const img = k.firstChild;
@@ -820,6 +896,7 @@ async function uebernehmen(liste, modus, ordner, ordnerName) {
   zustand.ergebnis = null;
   sortiereEintraege();
   delete $("status").dataset.fest;
+  $("balken-box").hidden = true;
   hinweisWeg();
   ansichtSetzen(true);
   ansage(liste.length ? `${liste.length} ${liste.length === 1 ? "PDF" : "PDFs"} geladen.` : "Keine PDF-Dateien gefunden.");
@@ -933,6 +1010,8 @@ async function starten() {
   }
   const auftraege = zustand.eintraege.filter(d => wirksam(d, e));
   const namen = zielNamen(e);
+  for (const d of zustand.eintraege) d.lauf = null;
+  for (const d of auftraege) d.lauf = "wartet";
   if (!auftraege.length) return;
   if (doppelte(e).size) zustand.doppeltBestaetigt = true;
 
@@ -945,6 +1024,7 @@ async function starten() {
   tabelleZeichnen();
   $("log").textContent = "";
   $("balken").style.width = "0";
+  $("balken-box").hidden = false;
 
   let schriftBytes = null;
   try {
@@ -971,7 +1051,8 @@ async function starten() {
   let ok = 0, fehler = 0;
   for (let i = 0; i < auftraege.length; i++) {
     const d = auftraege[i];
-    statusSetzen(`Bearbeite ${i + 1} von ${auftraege.length}: ${d.name}`);
+    statusSetzen(`${e.seiten === "keine" ? "Brenne ein" : "Stempele"} ${i + 1} von ${auftraege.length}: ${d.name}`);
+    d.lauf = "arbeit"; zeileAktualisieren(d);
     await new Promise(r => setTimeout(r, 0));
     try {
       const r = bearbeitePdf(mupdf, await liesBytes(d.quelle), d.nr, e, schriftBytes, e.seiten === "keine" ? 0 : (d.versatzMm || 0));
@@ -979,12 +1060,15 @@ async function starten() {
       if (zielOrdner) await inOrdnerSchreiben(zielOrdner, ziel, r.bytes);
       else ergebnisse.push({ name: ziel, bytes: r.bytes });
       ok++;
+      d.lauf = "fertig";
       const was = e.seiten === "keine" ? "eingebrannt" : `${e.vorsatz}${d.nr}` + (d.versatzMm ? ` (${d.versatzMm} mm tiefer)` : "");
       log(`${was.padEnd(18)} ${String(r.seiten).padStart(3)} S.${r.annots ? `, ${r.annots} Kommentare eingebrannt` : ""}   ${d.name}${ziel !== d.name ? ` → ${ziel}` : ""}`);
     } catch (err) {
       fehler++;
+      d.lauf = "fehler";
       log(`FEHLER  ${d.name}: ${err.message || err}`);
     }
+    zeileAktualisieren(d);
     $("balken").style.width = `${((i + 1) / auftraege.length) * 100}%`;
   }
 
@@ -1466,11 +1550,13 @@ function init() {
   $("einst").addEventListener("submit", ev => ev.preventDefault());
   $("einst").addEventListener("input", ev => {
     if (ev.target.id === "f-merken") return;
+    for (const d of zustand.eintraege) d.lauf = null;
     abhaengigeFelder();
     einstellungenSichern(); vorschauZeichnen(); tabelleZeichnen();
   });
   $("einst").addEventListener("change", ev => {
     if (ev.target.id === "f-merken") return;
+    for (const d of zustand.eintraege) d.lauf = null;
     abhaengigeFelder();
     einstellungenSichern(); vorschauZeichnen(); tabelleZeichnen();
   });
@@ -1502,6 +1588,11 @@ function init() {
   bereichZeigen(false);
   ansichtSetzen(false);
   $("btn-andere").addEventListener("click", neuBeginnen);
+  $("btn-nur-vz").addEventListener("click", () => { location.hash = "#verzeichnis"; });
+  $("btn-anpassen").addEventListener("click", () => {
+    $("einst-bereich").scrollIntoView({ block: "start" });
+    $("f-vorsatz").focus({ preventScroll: true });
+  });
   $("hk-zu").addEventListener("click", hinweisWeg);
   $("s-recht-at").addEventListener("change", () => rechtSetzen("at"));
   $("s-recht-de").addEventListener("change", () => rechtSetzen("de"));

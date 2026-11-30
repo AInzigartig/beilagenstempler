@@ -113,30 +113,28 @@
 
     <!-- Zustand DATEIEN GELADEN -->
     <div class="zustand" id="z-geladen" hidden>
+      <ol class="schritte" aria-label="Ablauf">
+        <li class="erledigt"><span class="schritte-nr" aria-hidden="true">1</span>Dateien<span class="nur-sr"> (erledigt)</span></li>
+        <li aria-current="step"><span class="schritte-nr" aria-hidden="true">2</span>Prüfen</li>
+        <li><span class="schritte-nr" aria-hidden="true">3</span>Fertig</li>
+      </ol>
       <div class="quelle">
         <h1 class="quelle-titel" id="h-geladen" tabindex="-1"><span data-begriff="mehrzahl">Beilagen</span> prüfen</h1>
         <p class="ordnerzeile" id="ordnerzeile"></p>
-        <button type="button" class="textknopf" id="btn-andere">Andere Dateien wählen</button>
+      </div>
+      <div class="zusammenfassung">
+        <p><span class="feldtitel">Stempel</span> <span id="einst-text"></span></p>
+        <button type="button" class="zweit" id="btn-anpassen" aria-controls="einst-bereich" aria-expanded="false">Anpassen</button>
       </div>
       <div class="raster">
-        <section class="karte" aria-labelledby="h-liste">
-          <div class="schritt"><h2 id="h-liste">Prüfen und stempeln</h2><span class="rechts" id="zaehler"></span></div>
-          <div class="tabelle-wrap tabelle-hoehe">
-            <table>
-              <thead><tr><th>Aktiv</th><th>Vorschau</th><th>Bezeichnung</th><th class="zahl">Seiten</th><th>Stempel</th><th>Datei</th></tr></thead>
-              <tbody id="zeilen"></tbody>
-            </table>
-          </div>
+        <section class="liste-bereich" aria-label="Dateien">
+          <p class="liste-leer" id="liste-leer" hidden>In Ihrer Auswahl war keine PDF-Datei. Wählen Sie unten „Andere Dateien wählen“.</p>
+          <ul class="dateiliste" id="zeilen"></ul>
           <p class="hinweis" id="hinweis-erkennung"></p>
-          <div class="aktion">
-            <div class="balken" aria-hidden="true"><div id="balken"></div></div>
-            <p class="status" id="status" role="status"></p>
-            <button type="button" class="primaer" id="btn-start" disabled>Einbrennen + Stempeln</button>
-          </div>
           <details class="protokoll" id="protokoll"><summary>Protokoll</summary><pre id="log"></pre></details>
         </section>
 
-        <aside class="karte einst" aria-labelledby="h-stempel">
+        <aside class="karte einst" id="einst-bereich" aria-labelledby="h-stempel">
           <div class="schritt"><h2 id="h-stempel">Stempel</h2><button type="button" class="textknopf rechts" id="btn-standard">Standard</button></div>
 
           <div class="segment" role="radiogroup" aria-label="Rechtsraum">
@@ -224,6 +222,18 @@
           </form>
           <input type="file" id="pip-in" accept="image/*" hidden>
         </aside>
+      </div>
+
+      <div class="aktionsleiste" id="leiste">
+        <div class="leiste-status">
+          <p class="status" id="status" role="status"></p>
+          <div class="balken" id="balken-box" aria-hidden="true" hidden><div id="balken"></div></div>
+        </div>
+        <div class="leiste-knoepfe">
+          <button type="button" class="textknopf" id="btn-andere">Andere Dateien wählen</button>
+          <button type="button" class="textknopf" id="btn-nur-vz">Nur Verzeichnis erstellen</button>
+          <button type="button" class="primaer gross" id="btn-start" disabled>Stempeln und speichern</button>
+        </div>
       </div>
     </div>
   </section>
