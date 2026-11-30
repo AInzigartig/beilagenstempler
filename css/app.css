@@ -412,7 +412,8 @@ details.gruppe summary { cursor: pointer; min-height: 44px; display: flex; align
 .vz-listenknoepfe .textknopf { min-height: 44px; }
 #vz-leiste .status { margin: 0; }
 #vz-leiste .status:empty { display: none; }
-#vz-leiste .leiste-knoepfe button { flex: 1 1 160px; }
+.primaer.gross, .zweit.gross { white-space: nowrap; }
+@media (max-width: 600px) { #vz-leiste .leiste-knoepfe { width: 100%; } #vz-leiste .leiste-knoepfe button { flex: 1 1 140px; padding-inline: 12px; } }
 .vz-werkzeug input { width: 72px; min-height: 44px; font: 600 14px var(--font-mono); padding: 5px 7px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); color: var(--ink); }
 .vz-werkzeug .trennstrich { width: 1px; height: 20px; background: var(--line); }
 .knopfreihe { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }

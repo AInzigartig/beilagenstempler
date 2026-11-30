@@ -2,14 +2,18 @@
 
 Kostenloses Web-Werkzeug zum Stempeln von Beilagen (Österreich, „Beilage ./A“) und Anlagen (Deutschland, „Anlage K 1“) für Gerichtseingaben, zum Einbrennen von Markierungen und Kommentaren und zum Erstellen des Beilagen- bzw. Anlagenverzeichnisses als Word- oder PDF-Datei.
 
-| Hell | Dunkel |
+| Start (hell) | Dateien prüfen (dunkel) |
 |---|---|
-| ![Beilagenstempler, helle Ansicht](docs/screenshots/hell.png) | ![Beilagenstempler, dunkle Ansicht](docs/screenshots/dunkel.png) |
+| ![Beilagenstempler, Startansicht hell](docs/screenshots/leer-1366-hell.png) | ![Beilagenstempler, geladene Dateien dunkel](docs/screenshots/geladen-1366-dunkel.png) |
+
+Alle Zustände am Computer und am Handy, hell und dunkel, mit Beschreibung: [docs/screenshots](docs/screenshots/README.md).
 
 **Die PDFs verlassen nie das Gerät.** Alles läuft im Browser der Nutzerin bzw. des Nutzers. Es gibt keinen Server-Code, keine Datenbank, keine Cookies, kein Tracking und keine Inhalte von fremden Servern. Die Seite ist eine Sammlung statischer Dateien.
 
 ## Funktionen
 
+- Ablauf in drei Schritten (wählen, prüfen, fertig) mit Status und Lösung je Datei; Einstellungen gesammelt hinter „Anpassen“; Verzeichnis als eigener Bereich; hell und dunkel; nach dem Laden auch offline
+- PDF-Verarbeitung im Hintergrund (Web Worker), die Seite bleibt auch bei großen Akten bedienbar
 - Bezeichnung aus dem Dateinamen erkennen (`A Kaufvertrag.pdf`, `BU_2021-03-03 Mail.pdf`, `K1 Gutachten.pdf`, `Anlage B3 Schreiben.pdf`)
 - Stempel rechts oder links oben, Schrift (Sans, Serif, Mono; maßgleich zu Arial, Times, Courier), Größe, Farbe, Fett, Rahmen, weißer Hintergrund, Abstände in mm
 - Schriftfarbe mit der Pipette aus einem Bild übernehmen (Datei wählen, hineinziehen oder mit Strg+V einfügen; das Bild bleibt im Browser)
@@ -53,7 +57,8 @@ Kostenloses Web-Werkzeug zum Stempeln von Beilagen (Österreich, „Beilage ./A�
 3. **`impressum.html` und `datenschutz.html`**: alle gelb markierten Platzhalter in eckigen Klammern ersetzen (Name, Anschrift, E-Mail, Hoster, Speicherdauer der Server-Protokolle). Am einfachsten in `werkzeuge/textseiten_erzeugen.py` ändern und das Skript ausführen, oder direkt in den HTML-Dateien.
 4. **Hochladen**: alle Dateien und Ordner außer `werkzeuge/` und `docs/` in das Hauptverzeichnis der Domain (meist `htdocs`, `html` oder `public_html`) kopieren, über den Dateimanager des Hosters oder mit FileZilla (SFTP). Wichtig: auch die Datei **`.htaccess`** hochladen. Sie ist auf manchen Computern unsichtbar, weil der Name mit einem Punkt beginnt (in FileZilla: Server, Versteckte Dateien anzeigen erzwingen). Die Ordner `docs/` und `werkzeuge/` gehören nicht auf den Webserver: Sie enthalten nur Unterlagen und Hilfsskripte und werden für die Seite nicht gebraucht.
 5. **HTTPS** im Kundenbereich des Hosters einschalten (kostenloses Let’s-Encrypt-Zertifikat). Danach in `.htaccess` die Zeile mit `Strict-Transport-Security` aktivieren.
-6. **Prüfen**: Seite öffnen, mit F12 die Entwicklerwerkzeuge öffnen. Unter „Konsole“ dürfen keine roten Fehler stehen, unter „Netzwerk“ darf nach dem Laden beim Stempeln keine neue Anfrage auftauchen. Unten auf der Seite erscheint „Alles geladen“, sobald alles bereit ist.
+6. **Vorher lokal testen** (empfohlen): `python werkzeuge/testserver.py` startet einen kleinen Testserver, der dieselben Sicherheits-Header wie die `.htaccess` sendet (siehe „Lokal ausprobieren“). Was dort ohne Fehler läuft, läuft auch auf dem Webserver.
+7. **Prüfen**: Seite öffnen, mit F12 die Entwicklerwerkzeuge öffnen. Unter „Konsole“ dürfen keine roten Fehler stehen, unter „Netzwerk“ darf nach dem Laden beim Stempeln keine neue Anfrage auftauchen. Unten auf der Seite erscheint „Alles geladen“, sobald alles bereit ist.
 
 Zum Aktualisieren einfach die geänderten Dateien erneut hochladen.
 
