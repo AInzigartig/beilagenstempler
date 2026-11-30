@@ -130,7 +130,6 @@
         <p class="liste-leer" id="liste-leer" hidden>In Ihrer Auswahl war keine PDF-Datei. Wählen Sie unten „Andere Dateien wählen“.</p>
         <ul class="dateiliste" id="zeilen"></ul>
         <p class="hinweis" id="hinweis-erkennung"></p>
-        <details class="protokoll" id="protokoll"><summary>Protokoll</summary><pre id="log"></pre></details>
       </section>
 
       <div class="aktionsleiste" id="leiste">
@@ -144,6 +143,37 @@
           <button type="button" class="primaer gross" id="btn-start" disabled>Stempeln und speichern</button>
         </div>
       </div>
+    </div>
+
+    <!-- Zustand FERTIG -->
+    <div class="zustand" id="z-fertig" hidden>
+      <ol class="schritte" aria-label="Ablauf">
+        <li class="erledigt"><span class="schritte-nr" aria-hidden="true">1</span>Dateien<span class="nur-sr"> (erledigt)</span></li>
+        <li class="erledigt"><span class="schritte-nr" aria-hidden="true">2</span>Prüfen<span class="nur-sr"> (erledigt)</span></li>
+        <li aria-current="step"><span class="schritte-nr" aria-hidden="true">3</span>Fertig</li>
+      </ol>
+      <div class="fertig-kopf">
+        <svg class="fertig-zeichen" id="fertig-haken" viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="21"/><path d="M14 24.5l7 7L34.5 17"/></svg>
+        <svg class="fertig-zeichen neutral" id="fertig-fehlt" viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" hidden><circle cx="24" cy="24" r="21"/><path d="M24 14v13"/><circle cx="24" cy="33.5" r="1.2" fill="currentColor"/></svg>
+        <h1 id="h-fertig" tabindex="-1"></h1>
+        <p class="fertig-wo" id="fertig-wo"></p>
+        <p class="fertig-vertrauen"><svg class="sym" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Nichts davon hat Ihr Gerät verlassen.</p>
+      </div>
+      <div class="fertig-knoepfe">
+        <button type="button" class="primaer gross" id="btn-zum-vz"><span data-begriff="verzeichnis">Beilagenverzeichnis</span> erstellen</button>
+        <button type="button" class="zweit gross" id="btn-weitere">Weitere Dateien stempeln</button>
+      </div>
+      <div class="fertig-nebenknoepfe">
+        <button type="button" class="textknopf" id="btn-nochmal" hidden>Erneut herunterladen</button>
+        <button type="button" class="textknopf" id="btn-merken">Einstellungen merken</button>
+        <p class="fertig-gemerkt" id="fertig-gemerkt" tabindex="-1" hidden>Ihre Einstellungen sind auf diesem Gerät gemerkt.</p>
+        <button type="button" class="textknopf" id="btn-zurueck-liste">Zurück zur Liste</button>
+      </div>
+      <section class="karte ergebnis" aria-labelledby="h-ergebnis">
+        <h2 id="h-ergebnis">Ergebnisdateien</h2>
+        <ul class="ergebnisliste" id="ergebnisliste"></ul>
+        <details class="protokoll" id="protokoll"><summary>Protokoll anzeigen</summary><pre id="log"></pre></details>
+      </section>
     </div>
   </section>
 

@@ -934,6 +934,7 @@ async function uebernehmen(liste, modus, ordner, ordnerName) {
   zustand.doppeltBestaetigt = false;
   zustand.quelleGewaehlt = true;
   zustand.ergebnis = null;
+  zustand.ordnerName = ordnerName || null;
   sortiereEintraege();
   delete $("status").dataset.fest;
   $("balken-box").hidden = true;
@@ -1087,6 +1088,7 @@ async function starten() {
     hinweisZeigen("Kein Schreibzugriff auf den Ordner.", "Das Ergebnis kommt deshalb als Download.");
   }
   const ergebnisse = [];
+  const ergebnisListe = [];   // für den Fertig-Bildschirm
 
   let ok = 0, fehler = 0;
   for (let i = 0; i < auftraege.length; i++) {
@@ -1101,11 +1103,13 @@ async function starten() {
       else ergebnisse.push({ name: ziel, bytes: r.bytes });
       ok++;
       d.lauf = "fertig";
+      ergebnisListe.push({ name: ziel, original: d.name, seiten: r.seiten, annots: r.annots, versatz: e.seiten === "keine" ? 0 : (d.versatzMm || 0) });
       const was = e.seiten === "keine" ? "eingebrannt" : `${e.vorsatz}${d.nr}` + (d.versatzMm ? ` (${d.versatzMm} mm tiefer)` : "");
       log(`${was.padEnd(18)} ${String(r.seiten).padStart(3)} S.${r.annots ? `, ${r.annots} Kommentare eingebrannt` : ""}   ${d.name}${ziel !== d.name ? ` → ${ziel}` : ""}`);
     } catch (err) {
       fehler++;
       d.lauf = "fehler";
+      ergebnisListe.push({ original: d.name, fehler: err.message || String(err) });
       log(`FEHLER  ${d.name}: ${err.message || err}`);
     }
     zeileAktualisieren(d);
@@ -1113,27 +1117,78 @@ async function starten() {
   }
 
   let wo = `im Unterordner „${e.zielordner}“ gespeichert`;
+  let download = null;   // für „Erneut herunterladen“, nur im Speicher dieser Seite
   if (!zielOrdner && ergebnisse.length === 1) {
-    herunterladen(ergebnisse[0].bytes, ergebnisse[0].name, "application/pdf");
-    wo = "heruntergeladen";
+    download = { daten: new Blob([ergebnisse[0].bytes], { type: "application/pdf" }), name: ergebnisse[0].name };
+    herunterladen(download.daten, download.name, "application/pdf");
+    wo = `als „${download.name}“ heruntergeladen`;
   } else if (!zielOrdner && ergebnisse.length) {
     statusSetzen("Erstelle ZIP-Datei …");
     const zip = new JSZip();
     for (const r of ergebnisse) zip.file(r.name, r.bytes);
-    herunterladen(await zip.generateAsync({ type: "blob" }), `${e.zielordner}.zip`, "application/zip");
-    wo = `als ${e.zielordner}.zip heruntergeladen`;
+    download = { daten: await zip.generateAsync({ type: "blob" }), name: `${e.zielordner}.zip` };
+    herunterladen(download.daten, download.name, "application/zip");
+    wo = `als ${download.name} heruntergeladen`;
   }
   ergebnisse.length = 0;
 
-  if (fehler) $("protokoll").open = true;
   statusSetzen(`Fertig: ${ok} PDFs ${wo}${fehler ? `, ${fehler} übersprungen (siehe Protokoll)` : ""}.`, fehler ? "warnung" : "ok", true);
+  zustand.ergebnis = { ok, fehler, gesamt: auftraege.length, wo, ziel: zielOrdner ? "ordner" : "download", zielordner: e.zielordner,
+                       keine: e.seiten === "keine", liste: ergebnisListe, download };
   fertig();
+  fertigZeigen();
 }
 
 function fertig() {
   zustand.laeuft = false;
   $("btn-ordner").disabled = false;
   tabelleZeichnen();
+}
+
+// ---------- Zustand FERTIG ----------
+function fertigZeigen() {
+  const g = zustand.ergebnis;
+  if (!g) return;
+  const b = B();
+  const was = g.keine ? "eingebrannt" : "gestempelt";
+  const wort = n => (n === 1 ? b.einzahl : b.mehrzahl);
+  const titel = !g.ok ? `Keine Datei ${was}`
+    : g.fehler ? `${g.ok} von ${g.gesamt} ${wort(g.gesamt)} ${was}`
+    : `${g.ok} ${wort(g.ok)} ${was}`;
+  $("h-fertig").textContent = titel;
+  $("fertig-haken").hidden = !g.ok;
+  $("fertig-fehlt").hidden = !!g.ok;
+  const wo = g.ziel === "ordner"
+    ? `Gespeichert im Unterordner „${g.zielordner}“${zustand.ordnerName ? ` von „${zustand.ordnerName}“` : ""}.`
+    : g.download ? `${g.download.name.endsWith(".zip") ? "Als ZIP-Datei" : "Als PDF"} „${g.download.name}“ heruntergeladen.` : "";
+  $("fertig-wo").textContent = wo + (g.fehler ? ` ${g.fehler} ${g.fehler === 1 ? "Datei wurde" : "Dateien wurden"} übersprungen, siehe unten.` : "");
+  $("btn-nochmal").hidden = !g.download;
+  merkenKnopfSetzen();
+
+  const ul = $("ergebnisliste");
+  ul.textContent = "";
+  for (const x of g.liste) {
+    const li = el("li", x.fehler ? "erg-fehler" : null);
+    if (x.fehler) {
+      li.append(chip("fehler", "nicht verarbeitet"), el("span", "erg-name", x.original), el("span", "erg-info", x.fehler));
+    } else {
+      li.appendChild(el("span", "erg-name", x.name));
+      const info = [`${x.seiten} S.`];
+      if (x.versatz) info.push(`${x.versatz} mm tiefer`);
+      if (x.annots) info.push(`${x.annots} ${x.annots === 1 ? "Kommentar" : "Kommentare"} eingebrannt`);
+      if (x.name !== x.original) info.push(`aus „${x.original}“`);
+      li.appendChild(el("span", "erg-info", info.join(", ")));
+    }
+    ul.appendChild(li);
+  }
+  $("protokoll").open = !!g.fehler;
+  ansichtSetzen(true);
+  ansage(`${titel}. ${wo}`);
+}
+
+function merkenKnopfSetzen() {
+  $("btn-merken").hidden = zustand.merken;
+  $("fertig-gemerkt").hidden = !zustand.merken;
 }
 
 // ---------- Beilagen- bzw. Anlagenverzeichnis ----------
@@ -1630,6 +1685,26 @@ function init() {
   bereichZeigen(false);
   ansichtSetzen(false);
   $("btn-andere").addEventListener("click", neuBeginnen);
+  $("btn-weitere").addEventListener("click", neuBeginnen);
+  $("btn-zum-vz").addEventListener("click", () => { location.hash = "#verzeichnis"; });
+  $("btn-zurueck-liste").addEventListener("click", () => {
+    zustand.ergebnis = null;
+    for (const d of zustand.eintraege) d.lauf = null;
+    delete $("status").dataset.fest;
+    $("balken-box").hidden = true;
+    tabelleZeichnen();
+    ansichtSetzen(true);
+  });
+  $("btn-nochmal").addEventListener("click", () => {
+    const g = zustand.ergebnis;
+    if (g && g.download) herunterladen(g.download.daten, g.download.name, g.download.daten.type);
+  });
+  $("btn-merken").addEventListener("click", () => {
+    if (!zustand.merken) $("f-merken").click();
+    merkenKnopfSetzen();
+    $("fertig-gemerkt").focus();
+    ansage("Ihre Einstellungen sind auf diesem Gerät gemerkt.");
+  });
   $("btn-nur-vz").addEventListener("click", () => { location.hash = "#verzeichnis"; });
   $("btn-anpassen").addEventListener("click", () => (panelOffen() ? panelSchliessen(true) : panelOeffnen()));
   $("panel-zu").addEventListener("click", () => panelSchliessen(true));
