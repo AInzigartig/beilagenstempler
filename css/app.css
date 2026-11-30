@@ -1,5 +1,6 @@
 /* Beilagenstempler
-   Layout: Werkzeug zuerst. Links Beilagen wählen, prüfen, stempeln und Verzeichnis; rechts die Stempel-Einstellungen mit Blattvorschau. */
+   Aufbau: Kopf mit den Bereichen „Stempeln“ und „Verzeichnis“. Stempeln hat drei Zustände (leer, geladen, fertig).
+   Raster: Abstände in Schritten von 4 bzw. 8 px. Siegelrot nur als Akzent (Hauptknopf, Auswahl, Logo, Fokus). */
 
 @font-face { font-family: "Stempel Sans"; src: url("../fonts/LiberationSans-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Stempel Sans"; src: url("../fonts/LiberationSans-Bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
@@ -60,45 +61,86 @@ code { font-family: var(--font-mono); font-size: 0.92em; }
 .wrap { max-width: 1180px; margin: 0 auto; }
 
 /* Kopf */
-.kopf { padding-block: 26px 18px; display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: flex-end; justify-content: space-between; }
-.marke-name { display: flex; align-items: center; gap: 12px; }
-.marke-name svg { flex: none; color: var(--accent); }
-.kopf h1 { font: 650 28px/1.15 var(--font-titel); margin: 0; letter-spacing: -0.01em; }
-.kopf .unterzeile { margin: 6px 0 0; color: var(--muted); max-width: 62ch; }
-.vertrauen { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 0; padding: 0; list-style: none; }
-.vertrauen li { font-size: 13px; font-weight: 600; color: var(--ok); background: var(--ok-soft); border-radius: 999px; padding: 4px 11px; }
+.kopf { border-bottom: 1px solid var(--line); background: var(--surface); margin: 0 calc(-1 * max(16px, env(safe-area-inset-left, 0px))) 0; padding: 0 max(16px, env(safe-area-inset-left, 0px)); }
+.kopf-innen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; min-height: 64px; padding-block: 8px; }
+.marke-name { display: flex; align-items: center; gap: 12px; text-decoration: none; font: 650 20px/1.2 var(--font-titel); letter-spacing: -0.01em; color: var(--ink); min-height: 44px; border-radius: 8px; }
+.siegel { flex: none; color: var(--accent); }
+.siegel-flaeche { fill: currentColor; }
+.siegel-rahmen { fill: none; stroke: var(--accent-ink); stroke-width: 3; }
+.siegel-text { fill: var(--accent-ink); }
+.reiter { display: flex; gap: 4px; }
+.reiter a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 8px; text-decoration: none; font-weight: 600; color: var(--muted); }
+.reiter a:hover { color: var(--ink); background: var(--bg); }
+.reiter a[aria-current="page"] { color: var(--ink); box-shadow: inset 0 -3px 0 var(--accent); border-radius: 8px 8px 0 0; }
+.offline { margin: 0 0 0 auto; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ok); background: var(--ok-soft); border-radius: 999px; padding: 4px 12px; }
+.offline.ist-offline { color: var(--ink); background: var(--fehler-bg); }
+.nur-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; margin: -1px; }
 
-.raster { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
-.links { display: grid; gap: 18px; min-width: 0; }
+/* Hinweiskasten: Fehler, die das ganze Werkzeug betreffen (Rahmen, Symbol, fetter Text, kein Rot) */
+.hinweiskasten { margin-top: 16px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 12px; padding: 12px 16px; border: 2px solid var(--ink); border-radius: 10px; background: var(--surface); }
+.hinweiskasten .sym { width: 24px; height: 24px; margin-top: 1px; }
+.hinweiskasten p { margin: 0; flex: 1 1 240px; }
+.hinweiskasten strong { font-weight: 700; }
+
+/* Zustand LEER */
+.zustand { padding-top: 24px; }
+.held h1 { font: 700 36px/1.15 var(--font-titel); letter-spacing: -0.02em; margin: 8px 0 8px; }
+/* Überschriften erhalten nach einem Zustandswechsel den Fokus (für Screenreader), sind aber nicht bedienbar */
+[tabindex="-1"]:focus { outline: none; }
+.nutzen { margin: 0 0 24px; color: var(--muted); font-size: 17px; max-width: 70ch; }
+.recht-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 16px; }
+.recht-zeile .feldtitel { font-size: 14px; }
+.segment.klein { min-width: 280px; }
+.segment.klein label { min-height: 40px; display: flex; align-items: center; justify-content: center; }
+.ablage { position: relative; min-height: 240px; border: 2px dashed var(--line); border-radius: 16px; background: var(--surface); padding: 32px 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; transition: border-color 0.15s, background-color 0.15s; }
+.ablage:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.ablage.ziel { border-color: var(--accent); border-style: solid; background: var(--accent-soft); }
+.ablage-symbol { width: 48px; height: 48px; color: var(--muted); }
+.ablage.ziel .ablage-symbol { color: var(--accent); }
+.ablage-knoepfe { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.ablage-hinweis { margin: 0; color: var(--muted); }
+.ablage-ziel { display: none; margin: 0; font-weight: 700; color: var(--ink); }
+.ablage.ziel .ablage-hinweis { display: none; }
+.ablage.ziel .ablage-ziel { display: block; }
+.vertrauen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin: 16px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 14px; }
+.vertrauen li { display: inline-flex; align-items: center; gap: 6px; }
+.vertrauen li:not(.vertrauen-haupt)::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+.vertrauen-haupt { color: var(--ok); font-size: 15px; }
+.vertrauen-haupt .sym { width: 20px; height: 20px; }
+.vertrauen-haupt strong { font-weight: 700; }
+
+/* Zustand GELADEN: Quelle und Wechsel */
+.quelle { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; margin-bottom: 16px; }
+.quelle-titel { font: 700 28px/1.2 var(--font-titel); letter-spacing: -0.01em; margin: 0; }
+.quelle .ordnerzeile { margin: 0; }
+.quelle #btn-andere { margin-left: auto; min-height: 44px; }
+.zieh-hinweis { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: color-mix(in srgb, var(--accent-soft) 85%, transparent); border: 4px solid var(--accent); pointer-events: none; }
+.zieh-hinweis p { font: 700 22px/1.3 var(--font-titel); color: var(--ink); background: var(--surface); padding: 16px 24px; border-radius: 12px; margin: 0; }
+
+.raster { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
 @media (max-width: 860px) {
-  /* Handy und Tablet: Stempel-Einstellungen direkt nach "Beilagen wählen" */
   .raster { grid-template-columns: minmax(0, 1fr); }
-  .links { display: contents; }
-  .links > section:first-child { order: 1; }
-  .raster > .einst { order: 2; position: static; }
-  .links > section:not(:first-child) { order: 3; }
+  .raster > .einst { position: static; }
 }
 
-.karte { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; min-width: 0; }
+.karte { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px 24px; min-width: 0; }
 .schritt { display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px; }
 .schritt .nr { font: 600 12px/1 var(--font-mono); color: var(--muted); letter-spacing: 0.06em; }
 .schritt h2 { font: 600 17px/1.2 var(--font-titel); margin: 0; }
 .schritt .rechts { margin-left: auto; color: var(--muted); font-size: 13px; }
 
 button { font: inherit; cursor: pointer; }
-.primaer { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 7px; padding: 10px 18px; font-weight: 600; }
+.primaer { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 8px; padding: 10px 20px; min-height: 44px; font-weight: 600; transition: filter 0.15s; }
 .primaer:hover { filter: brightness(1.12); }
 .primaer:disabled { opacity: 0.45; cursor: default; filter: none; }
-.zweit { background: transparent; color: var(--ink); border: 1px solid var(--accent); border-radius: 7px; padding: 9px 16px; font-weight: 600; }
+.zweit { background: var(--surface); color: var(--ink); border: 1px solid var(--accent); border-radius: 8px; padding: 9px 18px; min-height: 44px; font-weight: 600; transition: background-color 0.15s; }
+.primaer.gross, .zweit.gross { min-height: 52px; padding-inline: 28px; font-size: 17px; }
 .zweit:hover { background: var(--accent-soft); }
 .zweit:disabled { opacity: 0.45; cursor: default; background: transparent; }
 .textknopf { background: none; border: 0; padding: 0; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-.ablage { border: 1.5px dashed var(--line); border-radius: 9px; padding: 22px 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
-.ablage.ziel { border-color: var(--accent); background: var(--accent-soft); }
-.ablage p { margin: 0; color: var(--muted); }
-.ordnerzeile { margin: 12px 0 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.ordnerzeile { margin: 12px 0 0; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
 .ordnerzeile strong { color: var(--ink); font-weight: 600; }
 
 /* Tabellen */
@@ -215,6 +257,10 @@ details.protokoll pre { font: 12px/1.5 var(--font-mono); background: var(--bg); 
 .v-legende { font-size: 12px; color: var(--muted); text-align: center; margin: 8px 0 0; }
 
 /* Verzeichnis */
+.vz-titelzeile { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; margin-bottom: 16px; }
+.vz-titelzeile h1 { font: 700 28px/1.2 var(--font-titel); letter-spacing: -0.01em; margin: 0; }
+.vz-titelzeile .rechts { margin-left: auto; color: var(--muted); font-size: 14px; }
+#bereich-verzeichnis { padding-top: 24px; }
 .vz-art { max-width: 400px; margin-bottom: 16px; }
 .vz-kopf { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 14px; margin-bottom: 16px; }
 .vz-kopf .breit2 { grid-column: span 2; }
@@ -257,16 +303,37 @@ details.protokoll pre { font: 12px/1.5 var(--font-mono); background: var(--bg); 
 .knopfreihe { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 .ende { align-self: end; }
 
-/* Erklärteil und Fußzeile */
-.erklaerung { margin-top: 18px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+/* Erklärteil, FAQ und Fußzeile */
+.erklaerung { margin-top: 48px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 @media (max-width: 860px) { .erklaerung { grid-template-columns: minmax(0, 1fr); } }
-.erklaerung h2 { font: 600 16px/1.3 var(--font-titel); margin: 0 0 8px; }
-.erklaerung p, .erklaerung li { font-size: 14px; color: var(--muted); }
+.erklaerung h2 { font: 600 18px/1.3 var(--font-titel); margin: 0 0 8px; }
+.erklaerung p, .erklaerung li { font-size: 15px; color: var(--muted); }
 .erklaerung p { margin: 0 0 8px; }
-.erklaerung ol { margin: 0; padding-left: 20px; }
-footer { max-width: 1180px; margin: 22px auto 0; color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 8px 20px; justify-content: space-between; }
-footer nav { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.erklaerung ol { margin: 0 0 8px; padding-left: 20px; }
+.erklaerung li + li { margin-top: 4px; }
+.erklaerung li strong { color: var(--ink); }
+.faq details { border-top: 1px solid var(--line); }
+.faq details:last-of-type { border-bottom: 1px solid var(--line); }
+.faq summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; color: var(--ink); }
+.faq details p { margin: 0 0 12px; }
+footer { margin-top: 48px; color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 8px 20px; justify-content: space-between; }
+footer nav { display: flex; flex-wrap: wrap; gap: 0 4px; }
+footer nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; }
 footer p { margin: 0; max-width: 80ch; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+
+@media (max-width: 600px) {
+  .held h1 { font-size: 28px; }
+  .nutzen { font-size: 16px; }
+  .ablage { padding: 24px 16px; }
+  .ablage-knoepfe { flex-direction: column; align-self: stretch; }
+  .ablage-knoepfe button { width: 100%; }
+  .segment.klein { min-width: 0; flex: 1 1 100%; }
+  .reiter { order: 3; width: 100%; }
+  .reiter a { flex: 1 1 0; justify-content: center; }
+  .quelle-titel { font-size: 24px; }
+  .quelle #btn-andere { margin-left: 0; }
+}
 
 /* Textseiten (Impressum, Datenschutz, Lizenzen) */
 .text { max-width: 760px; margin: 0 auto; padding-block: 24px 12px; }

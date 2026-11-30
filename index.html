@@ -12,56 +12,229 @@
 </head>
 <body>
 
-<header class="kopf wrap">
-  <div>
-    <div class="marke-name">
-      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="1.5" y="1.5" width="31" height="31" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><text x="17" y="22" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="12" fill="currentColor">./A</text></svg>
-      <h1 data-app-name>Beilagenstempler</h1>
-    </div>
-    <p class="unterzeile">Beilagen stempeln, Kommentare einbrennen und das <span data-begriff="verzeichnis">Beilagenverzeichnis</span> als Word oder PDF erstellen. Kostenlos und ohne Anmeldung.</p>
+<header class="kopf">
+  <div class="wrap kopf-innen">
+    <a class="marke-name" href="#stempeln">
+      <svg class="siegel" width="36" height="36" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect class="siegel-flaeche" x="3" y="3" width="58" height="58" rx="11"/><rect class="siegel-rahmen" x="11" y="18" width="42" height="28" rx="2"/><text class="siegel-text" x="32" y="39" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="17">./A</text></svg>
+      <span data-app-name>Beilagenstempler</span>
+    </a>
+    <nav class="reiter" aria-label="Bereiche">
+      <a href="#stempeln" id="nav-stempeln">Stempeln</a>
+      <a href="#verzeichnis" id="nav-verzeichnis">Verzeichnis</a>
+    </nav>
+    <p class="offline" id="offline" hidden><svg class="sym" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="offline-text">Offline bereit</span></p>
   </div>
-  <ul class="vertrauen" aria-label="Datenschutz">
-    <li>Kein Upload</li>
-    <li>Kein Tracking</li>
-    <li>Keine Cookies</li>
-    <li>Quellcode offen</li>
-  </ul>
 </header>
 
-<main class="wrap raster">
-  <div class="links">
+<div class="wrap">
+  <div class="hinweiskasten" id="hinweiskasten" role="alert" hidden>
+    <svg class="sym" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v6"/><circle cx="12" cy="16.6" r="0.6" fill="currentColor"/></svg>
+    <p><strong id="hk-titel"></strong> <span id="hk-text"></span></p>
+    <button type="button" class="textknopf" id="hk-zu">Hinweis schließen</button>
+  </div>
+</div>
+<p class="nur-sr" id="ansage" aria-live="polite"></p>
 
-    <section class="karte" aria-labelledby="h-wahl">
-      <div class="schritt"><span class="nr">1</span><h2 id="h-wahl"><span data-begriff="mehrzahl">Beilagen</span> wählen</h2></div>
-      <div class="ablage" id="ablage">
-        <button type="button" class="primaer" id="btn-ordner">Ordner wählen</button>
-        <p>oder PDFs hierher ziehen</p>
-        <button type="button" class="textknopf" id="btn-dateien">einzelne Dateien wählen</button>
+<main class="wrap" id="inhalt">
+
+  <!-- ======================= Bereich STEMPELN ======================= -->
+  <section id="bereich-stempeln" aria-label="Stempeln">
+
+    <!-- Zustand LEER -->
+    <div class="zustand" id="z-leer">
+      <div class="held">
+        <h1 id="h-leer" tabindex="-1"><span data-begriff="mehrzahl">Beilagen</span> stempeln. Ohne Upload.</h1>
+        <p class="nutzen" id="nutzen">Bezeichnungen wie „<span id="nutzen-beispiel">Beilage ./A, 1</span>“ auf jede Seite setzen, Kommentare einbrennen und das Verzeichnis als Word oder PDF erstellen. Direkt in Ihrem Browser.</p>
+      </div>
+
+      <div class="recht-zeile">
+        <span class="feldtitel" id="recht-titel">Rechtsraum</span>
+        <div class="segment klein" role="radiogroup" aria-labelledby="recht-titel">
+          <label><input type="radio" name="recht-start" id="s-recht-at" value="at">Österreich</label>
+          <label><input type="radio" name="recht-start" id="s-recht-de" value="de">Deutschland</label>
+        </div>
+      </div>
+
+      <div class="ablage" id="ablage" tabindex="0" role="group" aria-label="Ablagefeld für PDFs. Eingabe oder Leertaste öffnet die Dateiauswahl." aria-describedby="ablage-hinweis">
+        <svg class="ablage-symbol" viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 5h17l9 9v29H12z"/><path d="M29 5v9h9"/><path d="M18 27h14M18 33h14M18 21h6"/></svg>
+        <div class="ablage-knoepfe">
+          <button type="button" class="primaer gross" id="btn-ordner">Ordner wählen</button>
+          <button type="button" class="zweit gross" id="btn-dateien">Dateien wählen</button>
+        </div>
+        <p class="ablage-hinweis" id="ablage-hinweis">oder PDFs bzw. einen Ordner hierher ziehen</p>
+        <p class="ablage-ziel" aria-hidden="true">Loslassen zum Hinzufügen</p>
         <input type="file" id="in-dateien" accept=".pdf,application/pdf" multiple hidden>
         <input type="file" id="in-ordner" webkitdirectory hidden>
       </div>
-      <p class="ordnerzeile" id="ordnerzeile" hidden></p>
-    </section>
 
-    <section class="karte" aria-labelledby="h-liste">
-      <div class="schritt"><span class="nr">3</span><h2 id="h-liste">Prüfen und stempeln</h2><span class="rechts" id="zaehler"></span></div>
-      <div class="tabelle-wrap tabelle-hoehe">
-        <table>
-          <thead><tr><th>Aktiv</th><th>Vorschau</th><th>Bezeichnung</th><th class="zahl">Seiten</th><th>Stempel</th><th>Datei</th></tr></thead>
-          <tbody id="zeilen"></tbody>
-        </table>
-      </div>
-      <p class="hinweis" id="hinweis-erkennung"></p>
-      <div class="aktion">
-        <div class="balken" aria-hidden="true"><div id="balken"></div></div>
-        <p class="status" id="status" role="status">Wählen Sie zuerst den Ordner mit den Beilagen.</p>
-        <button type="button" class="primaer" id="btn-start" disabled>Einbrennen + Stempeln</button>
-      </div>
-      <details class="protokoll" id="protokoll"><summary>Protokoll</summary><pre id="log"></pre></details>
-    </section>
+      <ul class="vertrauen" aria-label="Datenschutz und Bedingungen">
+        <li class="vertrauen-haupt"><svg class="sym" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><strong>Ihre Dateien verlassen dieses Gerät nicht</strong></li>
+        <li>Kostenlos</li>
+        <li>Ohne Anmeldung</li>
+        <li>Nach dem Laden auch offline</li>
+      </ul>
 
-    <section class="karte" aria-labelledby="h-vz" id="vz-karte">
-      <div class="schritt"><span class="nr">4</span><h2 id="h-vz">Beilagenverzeichnis</h2><span class="rechts" id="vz-zaehler"></span></div>
+      <div class="erklaerung">
+        <section class="karte" aria-labelledby="h-ablauf">
+          <h2 id="h-ablauf">So funktioniert's</h2>
+          <ol class="ablauf">
+            <li><strong>Wählen:</strong> den Ordner mit den <span data-begriff="mehrzahl">Beilagen</span> oder einzelne PDFs.</li>
+            <li><strong>Prüfen:</strong> Die Bezeichnungen kommen aus den Dateinamen. Hinweise in der Liste zeigen, wo etwas zu tun ist.</li>
+            <li><strong>Speichern:</strong> Die gestempelten PDFs landen in einem Unterordner oder kommen als Download. Die Originale bleiben unverändert.</li>
+          </ol>
+        </section>
+        <section class="karte" aria-labelledby="h-benennung">
+          <h2 id="h-benennung">So benennen Sie die Dateien</h2>
+          <p id="erkl-benennung"></p>
+          <p>Die Bezeichnung lässt sich in der Liste auch von Hand eintragen.</p>
+        </section>
+        <section class="karte" aria-labelledby="h-sicher">
+          <h2 id="h-sicher">Ist das sicher?</h2>
+          <p>Die PDFs werden ausschließlich in Ihrem Browser bearbeitet, an keinen Server übertragen und nirgends gespeichert. Die Seite lädt nichts von fremden Anbietern, setzt keine Cookies und zählt keine Besucher. So prüfen Sie das selbst:</p>
+          <ol>
+            <li>Seite öffnen und warten, bis „Offline bereit“ erscheint.</li>
+            <li>Internetverbindung trennen (WLAN aus).</li>
+            <li><span data-begriff="mehrzahl">Beilagen</span> stempeln: Es funktioniert trotzdem.</li>
+          </ol>
+          <p class="bereit" id="bereit" hidden>Alles geladen. Sie können die Internetverbindung jetzt trennen.</p>
+          <p>Der vollständige <a id="link-quellcode2" href="https://github.com/" rel="noopener">Quellcode</a> ist öffentlich einsehbar.</p>
+        </section>
+        <section class="karte faq" aria-labelledby="h-faq">
+          <h2 id="h-faq">Häufige Fragen</h2>
+          <details><summary>Ist das kostenlos?</summary><p>Ja. Es gibt keine Anmeldung, kein Abo und keine Begrenzung der Anzahl.</p></details>
+          <details><summary>Ist das sicher?</summary><p>Ihre Dateien verlassen dieses Gerät nicht. Alles läuft im Browser, auch ohne Internetverbindung, sobald die Seite geladen ist. Einstellungen werden nur gespeichert, wenn Sie das ausdrücklich wünschen.</p></details>
+          <details><summary>Kann ich das Ergebnis über ERV bzw. beA einbringen?</summary><p>Die Ergebnisse sind gewöhnliche PDF-Dateien. Welche Vorgaben für Dateinamen, Dateigröße oder Stempel gelten, prüfen Sie bitte selbst. Die Einstellung „Dateinamen vereinheitlichen“ erzeugt Namen nur aus Buchstaben, Ziffern, Unterstrich und Minus.</p></details>
+          <details><summary>Verzeichnis als Word oder als PDF?</summary><p>Word, wenn Sie das Verzeichnis noch bearbeiten möchten. PDF, wenn Sie es direkt beilegen möchten. Beide haben dasselbe Layout.</p></details>
+          <details><summary>Funktioniert das am Handy?</summary><p>Ja, in aktuellen Browsern. Das Ergebnis kommt dort als Download. Direkt in einen Ordner speichern können Edge und Chrome am Computer.</p></details>
+          <details><summary>Was passiert mit bereits gestempelten Dateien?</summary><p>Steht oben auf der ersten Seite schon eine Bezeichnung, zeigt die Liste „bereits gestempelt?“ und lässt die Datei beim Stempeln aus. Mit „trotzdem stempeln“ nehmen Sie sie wieder auf. Beim reinen Einbrennen bleibt sie ausgewählt.</p></details>
+        </section>
+      </div>
+    </div>
+
+    <!-- Zustand DATEIEN GELADEN -->
+    <div class="zustand" id="z-geladen" hidden>
+      <div class="quelle">
+        <h1 class="quelle-titel" id="h-geladen" tabindex="-1"><span data-begriff="mehrzahl">Beilagen</span> prüfen</h1>
+        <p class="ordnerzeile" id="ordnerzeile"></p>
+        <button type="button" class="textknopf" id="btn-andere">Andere Dateien wählen</button>
+      </div>
+      <div class="raster">
+        <section class="karte" aria-labelledby="h-liste">
+          <div class="schritt"><h2 id="h-liste">Prüfen und stempeln</h2><span class="rechts" id="zaehler"></span></div>
+          <div class="tabelle-wrap tabelle-hoehe">
+            <table>
+              <thead><tr><th>Aktiv</th><th>Vorschau</th><th>Bezeichnung</th><th class="zahl">Seiten</th><th>Stempel</th><th>Datei</th></tr></thead>
+              <tbody id="zeilen"></tbody>
+            </table>
+          </div>
+          <p class="hinweis" id="hinweis-erkennung"></p>
+          <div class="aktion">
+            <div class="balken" aria-hidden="true"><div id="balken"></div></div>
+            <p class="status" id="status" role="status"></p>
+            <button type="button" class="primaer" id="btn-start" disabled>Einbrennen + Stempeln</button>
+          </div>
+          <details class="protokoll" id="protokoll"><summary>Protokoll</summary><pre id="log"></pre></details>
+        </section>
+
+        <aside class="karte einst" aria-labelledby="h-stempel">
+          <div class="schritt"><h2 id="h-stempel">Stempel</h2><button type="button" class="textknopf rechts" id="btn-standard">Standard</button></div>
+
+          <div class="segment" role="radiogroup" aria-label="Rechtsraum">
+            <label><input type="radio" name="recht" id="f-recht-at" value="at">Österreich</label>
+            <label><input type="radio" name="recht" id="f-recht-de" value="de">Deutschland</label>
+          </div>
+
+          <div class="vorschau" aria-hidden="true">
+            <div>
+              <div class="blatt" id="blatt">
+                <div class="zeile"></div><div class="zeile"></div><div class="zeile"></div><div class="zeile"></div>
+                <div class="zeile"></div><div class="zeile"></div><div class="zeile"></div><div class="zeile"></div>
+                <div class="v-stempel" id="v-stempel">Beilage ./A, 1</div>
+              </div>
+              <p class="v-legende" id="v-legende">Vorschau oberer Seitenrand A4</p>
+            </div>
+          </div>
+
+          <form class="feldgruppe" id="einst" autocomplete="off">
+            <div class="feld">
+              <label for="f-vorsatz">Text vor der Bezeichnung</label>
+              <input type="text" id="f-vorsatz" name="vorsatz">
+            </div>
+            <div class="zwei">
+              <div class="feld">
+                <label for="f-schrift">Schrift</label>
+                <select id="f-schrift" name="schrift"></select>
+              </div>
+              <div class="feld">
+                <label for="f-farbe">Farbe</label>
+                <input type="color" id="f-farbe" name="farbe" class="farbe">
+              </div>
+            </div>
+            <div class="pipette">
+              <button type="button" class="textknopf" id="pip-oeffnen" aria-expanded="false" aria-controls="pip-panel">Farbe aus Bild übernehmen (Pipette)</button>
+              <div class="pip-panel" id="pip-panel" hidden>
+                <div class="pip-flaeche" id="pip-flaeche">
+                  <p class="pip-leer" id="pip-leer">Bild hierher ziehen, mit Strg+V einfügen oder <button type="button" class="textknopf" id="pip-waehlen">Bild wählen</button>. Das Bild bleibt auf Ihrem Gerät.</p>
+                  <canvas id="pip-bild" tabindex="0" aria-label="Bild für die Pipette. Mit den Pfeiltasten zielen, mit Eingabe übernehmen." hidden></canvas>
+                  <canvas class="pip-lupe" id="pip-lupe" aria-hidden="true" hidden></canvas>
+                </div>
+                <div class="pip-leiste">
+                  <span class="pip-muster" id="pip-muster" aria-hidden="true"></span>
+                  <code id="pip-wert"></code>
+                  <button type="button" class="textknopf" id="pip-anderes" hidden>anderes Bild</button>
+                  <button type="button" class="textknopf" id="pip-schliessen">schließen</button>
+                </div>
+                <p class="pip-meldung" id="pip-meldung" role="status"></p>
+              </div>
+            </div>
+            <div class="feld">
+              <span class="feldtitel">Position</span>
+              <div class="segment" role="radiogroup" aria-label="Position">
+                <label><input type="radio" name="position" id="f-pos-rechts" value="rechts">rechts oben</label>
+                <label><input type="radio" name="position" id="f-pos-links" value="links">links oben</label>
+              </div>
+            </div>
+            <div class="zahlen">
+              <div class="feld"><label for="f-groesse">Größe pt</label><input type="number" id="f-groesse" name="schriftgroesse" min="6" max="72" step="1"></div>
+              <div class="feld"><label for="f-oben">oben mm</label><input type="number" id="f-oben" name="randObenMm" min="0" max="100" step="1"></div>
+              <div class="feld"><label for="f-seite">seitlich mm</label><input type="number" id="f-seite" name="randSeiteMm" min="0" max="100" step="1"></div>
+            </div>
+            <label class="haken"><input type="checkbox" id="f-fett" name="fett">Fett</label>
+            <label class="haken"><input type="checkbox" id="f-rahmen" name="rahmen">Rahmen</label>
+            <label class="haken"><input type="checkbox" id="f-weiss" name="weissesFeld">Weißer Hintergrund im Kasten</label>
+            <div class="feld">
+              <label for="f-seiten">Seiten</label>
+              <select id="f-seiten" name="seiten">
+                <option value="nummeriert">Jede Seite, mit Seitenzahl</option>
+                <option value="alle">Jede Seite, ohne Seitenzahl</option>
+                <option value="erste">Nur erste Seite</option>
+                <option value="keine">Kein Stempel, nur einbrennen</option>
+              </select>
+            </div>
+            <label class="haken"><input type="checkbox" id="f-einseitig" name="einseitigOhneNummer">Einseitige PDFs ohne Seitenzahl</label>
+            <hr class="trenn">
+            <label class="haken"><input type="checkbox" id="f-einbrennen" name="einbrennen">Markierungen und Kommentare einbrennen, Autor und Titel aus den PDF-Eigenschaften löschen</label>
+            <label class="haken"><input type="checkbox" id="f-namen" name="dateinamen"><span>Dateinamen vereinheitlichen, z.B. „<span id="namen-beispiel">Beilage_A_Kaufvertrag_2021-03-03.pdf</span>“</span></label>
+            <div class="feld">
+              <label for="f-ziel">Unterordner für das Ergebnis</label>
+              <input type="text" id="f-ziel" name="zielordner">
+            </div>
+            <hr class="trenn">
+            <label class="haken merken"><input type="checkbox" id="f-merken">Einstellungen auf diesem Gerät merken</label>
+          </form>
+          <input type="file" id="pip-in" accept="image/*" hidden>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= Bereich VERZEICHNIS ======================= -->
+  <section id="bereich-verzeichnis" aria-labelledby="h-vz" hidden>
+    <div class="karte" id="vz-karte">
+      <div class="vz-titelzeile">
+        <h1 id="h-vz" tabindex="-1">Beilagenverzeichnis</h1>
+        <span class="rechts" id="vz-zaehler"></span>
+      </div>
       <div class="segment vz-art" role="radiogroup" aria-label="Art des Verzeichnisses">
         <label><input type="radio" name="vz-art" id="vz-art-eigen" value="eigen" checked>Eigene <span data-begriff="mehrzahl">Beilagen</span></label>
         <label><input type="radio" name="vz-art" id="vz-art-gegner" value="gegner">Gegenseite (intern)</label>
@@ -100,121 +273,11 @@
           <button type="button" class="zweit" id="vz-pdf" disabled>als PDF</button>
         </div>
       </div>
-    </section>
-  </div>
-
-  <aside class="karte einst" aria-labelledby="h-stempel">
-    <div class="schritt"><span class="nr">2</span><h2 id="h-stempel">Stempel</h2><button type="button" class="textknopf rechts" id="btn-standard">Standard</button></div>
-
-    <div class="segment" role="radiogroup" aria-label="Rechtsraum">
-      <label><input type="radio" name="recht" id="f-recht-at" value="at">Österreich</label>
-      <label><input type="radio" name="recht" id="f-recht-de" value="de">Deutschland</label>
     </div>
-
-    <div class="vorschau" aria-hidden="true">
-      <div>
-        <div class="blatt" id="blatt">
-          <div class="zeile"></div><div class="zeile"></div><div class="zeile"></div><div class="zeile"></div>
-          <div class="zeile"></div><div class="zeile"></div><div class="zeile"></div><div class="zeile"></div>
-          <div class="v-stempel" id="v-stempel">Beilage ./A, 1</div>
-        </div>
-        <p class="v-legende" id="v-legende">Vorschau oberer Seitenrand A4</p>
-      </div>
-    </div>
-
-    <form class="feldgruppe" id="einst" autocomplete="off">
-      <div class="feld">
-        <label for="f-vorsatz">Text vor der Bezeichnung</label>
-        <input type="text" id="f-vorsatz" name="vorsatz">
-      </div>
-      <div class="zwei">
-        <div class="feld">
-          <label for="f-schrift">Schrift</label>
-          <select id="f-schrift" name="schrift"></select>
-        </div>
-        <div class="feld">
-          <label for="f-farbe">Farbe</label>
-          <input type="color" id="f-farbe" name="farbe" class="farbe">
-        </div>
-      </div>
-      <div class="pipette">
-        <button type="button" class="textknopf" id="pip-oeffnen" aria-expanded="false" aria-controls="pip-panel">Farbe aus Bild übernehmen (Pipette)</button>
-        <div class="pip-panel" id="pip-panel" hidden>
-          <div class="pip-flaeche" id="pip-flaeche">
-            <p class="pip-leer" id="pip-leer">Bild hierher ziehen, mit Strg+V einfügen oder <button type="button" class="textknopf" id="pip-waehlen">Bild wählen</button>. Das Bild bleibt auf Ihrem Gerät.</p>
-            <canvas id="pip-bild" tabindex="0" aria-label="Bild für die Pipette. Mit den Pfeiltasten zielen, mit Eingabe übernehmen." hidden></canvas>
-            <canvas class="pip-lupe" id="pip-lupe" aria-hidden="true" hidden></canvas>
-          </div>
-          <div class="pip-leiste">
-            <span class="pip-muster" id="pip-muster" aria-hidden="true"></span>
-            <code id="pip-wert"></code>
-            <button type="button" class="textknopf" id="pip-anderes" hidden>anderes Bild</button>
-            <button type="button" class="textknopf" id="pip-schliessen">schließen</button>
-          </div>
-          <p class="pip-meldung" id="pip-meldung" role="status"></p>
-        </div>
-      </div>
-      <div class="feld">
-        <span class="feldtitel">Position</span>
-        <div class="segment" role="radiogroup" aria-label="Position">
-          <label><input type="radio" name="position" id="f-pos-rechts" value="rechts">rechts oben</label>
-          <label><input type="radio" name="position" id="f-pos-links" value="links">links oben</label>
-        </div>
-      </div>
-      <div class="zahlen">
-        <div class="feld"><label for="f-groesse">Größe pt</label><input type="number" id="f-groesse" name="schriftgroesse" min="6" max="72" step="1"></div>
-        <div class="feld"><label for="f-oben">oben mm</label><input type="number" id="f-oben" name="randObenMm" min="0" max="100" step="1"></div>
-        <div class="feld"><label for="f-seite">seitlich mm</label><input type="number" id="f-seite" name="randSeiteMm" min="0" max="100" step="1"></div>
-      </div>
-      <label class="haken"><input type="checkbox" id="f-fett" name="fett">Fett</label>
-      <label class="haken"><input type="checkbox" id="f-rahmen" name="rahmen">Rahmen</label>
-      <label class="haken"><input type="checkbox" id="f-weiss" name="weissesFeld">Weißer Hintergrund im Kasten</label>
-      <div class="feld">
-        <label for="f-seiten">Seiten</label>
-        <select id="f-seiten" name="seiten">
-          <option value="nummeriert">Jede Seite, mit Seitenzahl</option>
-          <option value="alle">Jede Seite, ohne Seitenzahl</option>
-          <option value="erste">Nur erste Seite</option>
-          <option value="keine">Kein Stempel, nur einbrennen</option>
-        </select>
-      </div>
-      <label class="haken"><input type="checkbox" id="f-einseitig" name="einseitigOhneNummer">Einseitige PDFs ohne Seitenzahl</label>
-      <hr class="trenn">
-      <label class="haken"><input type="checkbox" id="f-einbrennen" name="einbrennen">Markierungen und Kommentare einbrennen, Autor und Titel aus den PDF-Eigenschaften löschen</label>
-      <label class="haken"><input type="checkbox" id="f-namen" name="dateinamen"><span>Dateinamen vereinheitlichen, z.B. „<span id="namen-beispiel">Beilage_A_Kaufvertrag_2021-03-03.pdf</span>“</span></label>
-      <div class="feld">
-        <label for="f-ziel">Unterordner für das Ergebnis</label>
-        <input type="text" id="f-ziel" name="zielordner">
-      </div>
-      <hr class="trenn">
-      <label class="haken merken"><input type="checkbox" id="f-merken">Einstellungen auf diesem Gerät merken</label>
-    </form>
-    <input type="file" id="pip-in" accept="image/*" hidden>
-  </aside>
+  </section>
 </main>
 
-<section class="wrap erklaerung" aria-label="Erklärung">
-  <div class="karte">
-    <h2>Ihre Dateien bleiben bei Ihnen</h2>
-    <p>Die PDFs werden ausschließlich in Ihrem Browser auf Ihrem Gerät bearbeitet. Sie werden an keinen Server übertragen, nicht gespeichert und können von niemandem eingesehen werden, auch nicht vom Betreiber dieser Seite.</p>
-    <p>Die Seite lädt nichts von fremden Anbietern, setzt keine Cookies und zählt keine Besucher. Ihre Einstellungen bleiben nur dann in Ihrem Browser gespeichert, wenn Sie „Einstellungen auf diesem Gerät merken“ ankreuzen.</p>
-  </div>
-  <div class="karte">
-    <h2>So prüfen Sie das selbst</h2>
-    <ol>
-      <li>Seite öffnen und warten, bis sie vollständig geladen ist.</li>
-      <li>Internetverbindung trennen (WLAN aus).</li>
-      <li><span data-begriff="mehrzahl">Beilagen</span> stempeln: Es funktioniert trotzdem, weil nichts übertragen wird.</li>
-    </ol>
-    <p class="bereit" id="bereit" hidden>Alles geladen. Sie können die Internetverbindung jetzt trennen.</p>
-    <p>Der vollständige <a id="link-quellcode2" href="https://github.com/" rel="noopener">Quellcode</a> ist öffentlich einsehbar.</p>
-  </div>
-  <div class="karte">
-    <h2>So benennen Sie die Dateien</h2>
-    <p id="erkl-benennung"></p>
-    <p>Die Bezeichnung lässt sich in der Liste auch händisch eintragen. Die Originale bleiben unverändert. Das Ergebnis landet in einem Unterordner oder kommt als Download.</p>
-  </div>
-</section>
+<div class="zieh-hinweis" id="zieh-hinweis" aria-hidden="true" hidden><p>Loslassen, um die Liste zu ersetzen</p></div>
 
 <dialog class="gross" id="gross" aria-labelledby="gross-titel">
   <div class="gross-innen">
@@ -224,7 +287,7 @@
   </div>
 </dialog>
 
-<footer>
+<footer class="wrap">
   <p>Ohne Gewähr: Bitte prüfen Sie das Ergebnis vor dem Einbringen. Ordner direkt speichern funktioniert in Edge und Chrome, andere Browser liefern eine ZIP-Datei.</p>
   <nav aria-label="Rechtliches">
     <a href="impressum.html">Impressum</a>

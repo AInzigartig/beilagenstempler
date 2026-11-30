@@ -39,6 +39,7 @@ const BEGRIFFE = {
     bereichFehler: "Bitte einen Bereich wie 1 bis 15 oder A bis K angeben.",
     bereichVon: "1", bereichBis: "15",
     namenBeispiel: "Beilage_A_Kaufvertrag_2021-03-03.pdf",
+    stempelBeispiel: "Beilage ./A, 1",
   },
   de: {
     einzahl: "Anlage", mehrzahl: "Anlagen", verzeichnis: "Anlagenverzeichnis",
@@ -66,6 +67,7 @@ const BEGRIFFE = {
     bereichFehler: "Bitte einen Bereich wie B 1 bis B 15, 1 bis 15 oder A bis K angeben.",
     bereichVon: "B 1", bereichBis: "B 15",
     namenBeispiel: "01_Anlage_K1_Kaufvertrag_2021-03-03.pdf",
+    stempelBeispiel: "Anlage K 1",
   },
 };
 
@@ -121,6 +123,8 @@ const zustand = {
   ordner: null,         // FileSystemDirectoryHandle
   laeuft: false,
   doppeltBestaetigt: false,
+  quelleGewaehlt: false, // Ordner oder Dateien gewählt (auch wenn keine PDF dabei war)
+  ansicht: null,         // "leer", "geladen" oder "fertig"
   vz: {
     art: "eigen", gespeichert: new Map(), bekannt: new Set(), gegner: [], speicherTimer: null,
     kopf: { at: { gericht: "", ort: "", untertitel: "" }, de: { gericht: "", ort: "", untertitel: "" } },
@@ -182,9 +186,95 @@ async function vorladen() {
     for (const s of Object.values(SCHRIFTEN)) pfade.push("fonts/" + s.normal, "fonts/" + s.fett);
     await Promise.all(pfade.map(ladeDatei));
     $("bereit").hidden = false;
+    zustand.allesGeladen = true;
+    offlineAnzeigen();
   } catch (_) {
     // Fehler zeigen sich erst, wenn etwas gebraucht wird
   }
+}
+
+// ---------- Bereiche (#stempeln, #verzeichnis) und Zustände (leer, geladen, fertig) ----------
+// In der Adresse stehen nur die beiden Bereichsnamen, nie Dateinamen, Bezeichnungen oder Einstellungen.
+function bereichAusAdresse() { return location.hash === "#verzeichnis" ? "verzeichnis" : "stempeln"; }
+
+function bereichZeigen(fokus) {
+  const b = bereichAusAdresse();
+  $("bereich-stempeln").hidden = b !== "stempeln";
+  $("bereich-verzeichnis").hidden = b !== "verzeichnis";
+  for (const [id, name] of [["nav-stempeln", "stempeln"], ["nav-verzeichnis", "verzeichnis"]]) {
+    if (b === name) $(id).setAttribute("aria-current", "page"); else $(id).removeAttribute("aria-current");
+  }
+  if (fokus) {
+    window.scrollTo(0, 0);
+    const h = b === "verzeichnis" ? $("h-vz") : ueberschriftDerAnsicht();
+    if (h) h.focus({ preventScroll: true });
+  }
+}
+
+function ueberschriftDerAnsicht() {
+  return { leer: $("h-leer"), geladen: $("h-geladen"), fertig: $("h-fertig") }[zustand.ansicht] || null;
+}
+
+function ansichtSetzen(fokus) {
+  const neu = zustand.ergebnis ? "fertig" : (zustand.quelleGewaehlt || zustand.eintraege.length) ? "geladen" : "leer";
+  const wechsel = neu !== zustand.ansicht;
+  zustand.ansicht = neu;
+  $("z-leer").hidden = neu !== "leer";
+  $("z-geladen").hidden = neu !== "geladen";
+  if ($("z-fertig")) $("z-fertig").hidden = neu !== "fertig";
+  if (wechsel && fokus && bereichAusAdresse() === "stempeln") {
+    window.scrollTo(0, 0);
+    const h = ueberschriftDerAnsicht();
+    if (h) h.focus({ preventScroll: true });
+  }
+}
+
+// Zurück zum Anfang: Liste und Ergebnis verwerfen (die Originale bleiben ohnehin unverändert)
+function neuBeginnen() {
+  if (zustand.laeuft) return;
+  for (const d of zustand.eintraege) vbFreigeben(d);
+  zustand.eintraege = [];
+  zustand.modus = null;
+  zustand.ordner = null;
+  zustand.quelleGewaehlt = false;
+  zustand.ergebnis = null;
+  zustand.doppeltBestaetigt = false;
+  $("log").textContent = "";
+  $("balken").style.width = "0";
+  statusSetzen("");
+  hinweisWeg();
+  tabelleZeichnen();
+  vzSichernSichtbar();
+  vzZeichnen();
+  ansichtSetzen(true);
+}
+
+// Hinweiskasten für Fehler, die das ganze Werkzeug betreffen (Rahmen, Symbol, fetter Text, kein Rot)
+function hinweisZeigen(titel, text) {
+  $("hk-titel").textContent = titel;
+  $("hk-text").textContent = text || "";
+  $("hinweiskasten").hidden = false;
+}
+function hinweisWeg() { $("hinweiskasten").hidden = true; }
+
+// Ansage für Screenreader (aria-live), auch wenn derselbe Text erneut kommt
+function ansage(text) {
+  const a = $("ansage");
+  a.textContent = "";
+  setTimeout(() => { a.textContent = text; }, 50);
+}
+
+function offlineAnzeigen() {
+  const el = $("offline");
+  if (!navigator.onLine) {
+    el.hidden = false;
+    el.classList.add("ist-offline");
+    $("offline-text").textContent = zustand.allesGeladen ? "Sie sind offline. Alles funktioniert weiter." : "Sie sind offline. Die Seite ist noch nicht vollständig geladen.";
+    return;
+  }
+  el.classList.remove("ist-offline");
+  el.hidden = !zustand.allesGeladen;
+  $("offline-text").textContent = "Offline bereit";
 }
 
 // ---------- Einstellungen ----------
@@ -315,6 +405,7 @@ function begriffeSetzen() {
   $("erkl-benennung").textContent = b.benennung;
   $("hinweis-erkennung").textContent = b.benennung;
   $("namen-beispiel").textContent = b.namenBeispiel;
+  $("nutzen-beispiel").textContent = b.stempelBeispiel;
   vzArtTexte();
 }
 
@@ -725,8 +816,13 @@ async function uebernehmen(liste, modus, ordner, ordnerName) {
   zustand.modus = modus;
   zustand.ordner = ordner || null;
   zustand.doppeltBestaetigt = false;
+  zustand.quelleGewaehlt = true;
+  zustand.ergebnis = null;
   sortiereEintraege();
   delete $("status").dataset.fest;
+  hinweisWeg();
+  ansichtSetzen(true);
+  ansage(liste.length ? `${liste.length} ${liste.length === 1 ? "PDF" : "PDFs"} geladen.` : "Keine PDF-Dateien gefunden.");
 
   const z = $("ordnerzeile");
   z.hidden = false;
@@ -743,7 +839,11 @@ async function uebernehmen(liste, modus, ordner, ordnerName) {
   tabelleZeichnen();
   statusSetzen("Lese Seitenzahlen …");
   try { await ladeMupdf(); }
-  catch (_) { statusSetzen("Die PDF-Engine konnte nicht geladen werden. Bitte laden Sie die Seite neu.", "fehler", true); return; }
+  catch (_) {
+    hinweisZeigen("Die PDF-Engine konnte nicht geladen werden.", "Bitte laden Sie die Seite neu. Ihre Dateien bleiben unverändert.");
+    statusSetzen("Die PDF-Engine konnte nicht geladen werden.", "fehler", true);
+    return;
+  }
   for (const d of zustand.eintraege) {
     let doc = null;
     try {
@@ -851,14 +951,20 @@ async function starten() {
     await ladeMupdf();
     if (e.seiten !== "keine") schriftBytes = await ladeDatei(schriftPfad(e));
   } catch (_) {
-    statusSetzen("Die PDF-Engine oder die Schrift konnte nicht geladen werden. Bitte laden Sie die Seite neu.", "fehler", true);
+    hinweisZeigen("Die PDF-Engine oder die Schrift konnte nicht geladen werden.", "Bitte laden Sie die Seite neu. Ihre Dateien bleiben unverändert.");
+    statusSetzen("Die PDF-Engine oder die Schrift konnte nicht geladen werden.", "fehler", true);
     fertig(); return;
   }
 
   let zielOrdner = null;
   if (schreiben) {
     try { zielOrdner = await zustand.ordner.getDirectoryHandle(e.zielordner, { create: true }); }
-    catch (err) { log(`Kein Schreibzugriff auf den Ordner (${err.message || err}), Ergebnis kommt als Download.`); }
+    catch (err) {
+      log(`Kein Schreibzugriff auf den Ordner (${err.message || err}), Ergebnis kommt als Download.`);
+      hinweisZeigen("Kein Schreibzugriff auf den Ordner.", "Das Ergebnis kommt deshalb als Download.");
+    }
+  } else if (zustand.modus === "ordner") {
+    hinweisZeigen("Kein Schreibzugriff auf den Ordner.", "Das Ergebnis kommt deshalb als Download.");
   }
   const ergebnisse = [];
 
@@ -1131,7 +1237,10 @@ function vzAutoSpeichern() {
     try {
       if (zustand.vz.art === "gegner") await inOrdnerSchreiben(zustand.ordner, B().gegnerDatei, JSON.stringify(gegnerDaten(), null, 2));
       else await inOrdnerSchreiben(zustand.ordner, B().vzDatei, JSON.stringify(vzDatenFuerDatei(false), null, 2));
-    } catch (err) { vzStatus("Die Liste konnte nicht im Ordner gespeichert werden: " + (err.message || err), "fehler"); }
+    } catch (err) {
+      vzStatus("Die Liste konnte nicht im Ordner gespeichert werden: " + (err.message || err), "fehler");
+      hinweisZeigen("Die Liste konnte nicht im Ordner gespeichert werden.", "Kein Schreibzugriff. Sichern Sie die Liste mit „Liste herunterladen“.");
+    }
   }, 700);
 }
 
@@ -1272,12 +1381,12 @@ function rechtSetzen(neu, start) {
   }
   zustand.recht = neu;
   formularSetzen(zustand.einst[neu]);
+  $("s-recht-" + neu).checked = true;
   const kopf = zustand.vz.kopf[neu] || {};
   vzKopfSetzen({ gericht: kopf.gericht || "", ort: kopf.ort || "", untertitel: kopf.untertitel || "" });
   for (const d of zustand.eintraege) if (!d.manuell) d.nr = erkenneNummer(d.name, neu);
   sortiereEintraege();
   begriffeSetzen();
-  if (!zustand.eintraege.length) statusSetzen(`Wählen Sie zuerst den Ordner mit den ${B().mehrzahl}.`);
   vorschauZeichnen();
   tabelleZeichnen();
   vzZeichnen();
@@ -1388,6 +1497,24 @@ function init() {
   $("gross").addEventListener("click", ev => { if (ev.target === $("gross")) $("gross").close(); });
   $("gross").addEventListener("close", () => { vb.grossEintrag = null; $("gross-bild").removeAttribute("src"); grossFreigeben(); });
 
+  // Bereiche, Ansichten, Hinweise
+  window.addEventListener("hashchange", () => bereichZeigen(true));
+  bereichZeigen(false);
+  ansichtSetzen(false);
+  $("btn-andere").addEventListener("click", neuBeginnen);
+  $("hk-zu").addEventListener("click", hinweisWeg);
+  $("s-recht-at").addEventListener("change", () => rechtSetzen("at"));
+  $("s-recht-de").addEventListener("change", () => rechtSetzen("de"));
+  window.addEventListener("online", offlineAnzeigen);
+  window.addEventListener("offline", offlineAnzeigen);
+  offlineAnzeigen();
+  // Ablagefeld per Tastatur: Eingabe oder Leertaste öffnet die Dateiauswahl
+  $("ablage").addEventListener("keydown", ev => {
+    if (ev.target !== $("ablage") || (ev.key !== "Enter" && ev.key !== " ")) return;
+    ev.preventDefault();
+    $("in-dateien").click();
+  });
+
   // Dateien
   $("btn-ordner").addEventListener("click", ordnerWaehlen);
   $("btn-dateien").addEventListener("click", () => $("in-dateien").click());
@@ -1400,15 +1527,18 @@ function init() {
   });
 
   const ablage = $("ablage");
+  const ziehenAus = () => { ablage.classList.remove("ziel"); $("zieh-hinweis").hidden = true; };
   ["dragenter", "dragover"].forEach(t => document.addEventListener(t, ev => {
     if (!ev.dataTransfer || ![...ev.dataTransfer.types].includes("Files")) return;
-    ev.preventDefault(); ablage.classList.add("ziel");
+    ev.preventDefault();
+    if (zustand.ansicht === "leer" && bereichAusAdresse() === "stempeln") ablage.classList.add("ziel");
+    else if (bereichAusAdresse() === "stempeln" && !zustand.laeuft) $("zieh-hinweis").hidden = false;
   }));
-  document.addEventListener("dragleave", ev => { if (!ev.relatedTarget) ablage.classList.remove("ziel"); });
+  document.addEventListener("dragleave", ev => { if (!ev.relatedTarget) ziehenAus(); });
   document.addEventListener("drop", ev => {
     if (!ev.dataTransfer || ![...ev.dataTransfer.types].includes("Files")) return;
     ev.preventDefault();
-    ablage.classList.remove("ziel");
+    ziehenAus();
     if (zustand.laeuft) return;
     const items = [...(ev.dataTransfer.items || [])].filter(i => i.kind === "file");
     // beides muss noch während des Ereignisses abgefragt werden
