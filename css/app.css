@@ -383,6 +383,7 @@ details.gruppe summary { cursor: pointer; min-height: 44px; display: flex; align
 .vz-status { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
 .vz-feld { width: 100%; min-height: 44px; font: inherit; font-size: 14px; padding: 4px 8px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: var(--ink); }
 .vz-feld:hover { border-color: var(--line); }
+textarea.vz-feld.mehrzeilig { display: block; resize: none; overflow: hidden; line-height: 1.4; padding-block: 11px; font-family: inherit; }
 .vz-feld:focus { border-color: var(--accent); background: var(--bg); outline: none; }
 .vz-feld.nr { font: 700 14px var(--font-stempel); }
 .chip { display: inline-block; font-size: 13px; font-weight: 600; border-radius: 6px; padding: 2px 8px; white-space: nowrap; }

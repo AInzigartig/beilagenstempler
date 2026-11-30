@@ -268,6 +268,7 @@ function bereichZeigen(fokus) {
   for (const [id, name] of [["nav-stempeln", "stempeln"], ["nav-verzeichnis", "verzeichnis"]]) {
     if (b === name) $(id).setAttribute("aria-current", "page"); else $(id).removeAttribute("aria-current");
   }
+  if (b === "verzeichnis") vzHoehenAnpassen();   // Textfelder erst messen, wenn sichtbar
   if (fokus) {
     window.scrollTo(0, 0);
     const h = b === "verzeichnis" ? $("h-vz") : ueberschriftDerAnsicht();
@@ -1402,14 +1403,16 @@ function gegnerZeichnen() {
     const tr = document.createElement("tr");
     if (e.nr && z[e.nr] > 1) tr.classList.add("doppelt");
     const feld = (name, label, extra) => {
-      const inp = document.createElement("input");
-      inp.type = "text"; inp.className = "vz-feld" + (extra ? " " + extra : ""); inp.id = `vzg-${name}-${i}`;
+      // Inhalt und „Vorgelegt mit“ mehrzeilig (Absätze aus Word bleiben erhalten), die Bezeichnung einzeilig
+      const inp = name === "nr" ? document.createElement("input") : vzTextfeld();
+      if (name === "nr") inp.type = "text";
+      inp.className = "vz-feld" + (name === "nr" ? "" : " mehrzeilig") + (extra ? " " + extra : ""); inp.id = `vzg-${name}-${i}`;
       inp.value = name === "nr" ? (e.nr ? B().anzeige(e.nr) : "") : (e[name] ?? "");
       inp.setAttribute("aria-label", `${label}, Zeile ${i + 1}`);
       if (name === "nr") inp.placeholder = B().gegnerPlatzhalter;
       inp.addEventListener("change", () => {
         if (name === "nr") { e.nr = nrSauber(inp.value); vzAutoSpeichern(); vzZeichnen(); }
-        else { e[name] = inp.value.trim(); vzAutoSpeichern(); }
+        else { e[name] = mehrzeiligSauber(inp.value); vzAutoSpeichern(); }
       });
       const td = document.createElement("td"); td.appendChild(inp); return td;
     };
@@ -1425,6 +1428,7 @@ function gegnerZeichnen() {
   $("vz-zaehler").textContent = `${zustand.vz.gegner.filter(e => e.nr).length} ${B().mehrzahl}` +
     (doppelt.length ? `, doppelt: ${doppelt.map(d => B().anzeige(d)).join(", ")}` : "");
   vzKnoepfe(!zustand.vz.gegner.some(e => e.nr));
+  vzHoehenAnpassen();
 }
 
 function gegnerZeileNeu() {
@@ -1493,6 +1497,25 @@ function gegnerBereich() {
   vzAutoSpeichern(); vzZeichnen();
 }
 
+// Mitwachsendes Textfeld für Inhalt und „Vorgelegt mit“: Zeilenumbrüche (Absätze aus Word) bleiben erhalten
+function vzTextfeld() {
+  const ta = document.createElement("textarea");
+  ta.rows = 1;
+  ta.addEventListener("input", () => hoeheAnpassen(ta));
+  return ta;
+}
+function hoeheAnpassen(ta) {
+  if (!ta.isConnected || !ta.offsetParent) return;   // verborgen: später, wenn sichtbar
+  ta.style.height = "auto";
+  ta.style.height = ta.scrollHeight + 2 + "px";
+}
+function vzHoehenAnpassen() {
+  document.querySelectorAll("#vz-zeilen textarea.mehrzeilig").forEach(hoeheAnpassen);
+}
+function mehrzeiligSauber(v) {
+  return String(v).replace(/\r\n?/g, "\n").split("\n").map(z => z.trim()).join("\n").replace(/\n{2,}/g, "\n").trim();
+}
+
 function vzKopfLesen() {
   return {
     gericht: $("vz-gericht").value, gz: $("vz-gz").value.trim(), zeichen: $("vz-zeichen").value.trim(),
@@ -1530,12 +1553,12 @@ function vzZeichnen() {
     const tr = document.createElement("tr");
     if (e.datei) tr.title = e.datei;
     const feld = (wert, name, label) => {
-      const inp = document.createElement("input");
-      inp.type = "text"; inp.className = "vz-feld"; inp.value = wert ?? ""; inp.id = `vz-${name}-${i}`;
+      const inp = vzTextfeld();
+      inp.className = "vz-feld mehrzeilig"; inp.value = wert ?? ""; inp.id = `vz-${name}-${i}`;
       inp.setAttribute("aria-label", `${label} für ${B().anzeige(e.nr)}`);
       inp.addEventListener("change", () => {
         const alt = zustand.vz.gespeichert.get(e.nr) || { nr: e.nr, inhalt: null, vorgelegtMit: null, datei: e.datei };
-        alt[name] = inp.value.trim();
+        alt[name] = mehrzeiligSauber(inp.value);
         zustand.vz.gespeichert.set(e.nr, alt);
         vzAutoSpeichern();
       });
@@ -1583,6 +1606,7 @@ function vzZeichnen() {
   const neu = zustand.vz.bekannt.size ? liste.filter(e => e.neu && e.imOrdner).length : 0;
   $("vz-zaehler").textContent = `${liste.length} ${B().mehrzahl}` + (neu ? `, ${neu} neu` : "");
   vzKnoepfe(false);
+  vzHoehenAnpassen();
 }
 
 // nach einer Änderung im Verzeichnis: nur Kopfdaten merken (im Browser, nur nach Zustimmung); keine Datei
@@ -1883,6 +1907,8 @@ function init() {
 
   // Bereiche, Ansichten, Hinweise
   window.addEventListener("hashchange", () => bereichZeigen(true));
+  let groesseTimer = null;
+  window.addEventListener("resize", () => { clearTimeout(groesseTimer); groesseTimer = setTimeout(vzHoehenAnpassen, 150); });
   bereichZeigen(false);
   ansichtSetzen(false);
   $("btn-andere").addEventListener("click", neuBeginnen);
