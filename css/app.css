@@ -14,9 +14,9 @@
   --ink: #16191f;
   --muted: #5b6270;
   --line: #d7dae0;
-  --accent: #1f2b45;
+  --accent: #4a2c7f;          /* Stempel-Violett */
   --accent-ink: #ffffff;
-  --accent-soft: #e5e9f1;
+  --accent-soft: #ece6f7;
   --ok: #1d6b45;
   --ok-soft: #e3f1e9;
   --warn: #a3291b;
@@ -33,14 +33,14 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #111318; --surface: #1a1d23; --ink: #e7e9ee; --muted: #9ba2ae; --line: #2d3139;
-    --accent: #c8d2ea; --accent-ink: #111318; --accent-soft: #252b38; --ok: #74d3a0; --ok-soft: #1b2d24;
+    --accent: #c7b6ec; --accent-ink: #111318; --accent-soft: #2a2338; --ok: #74d3a0; --ok-soft: #1b2d24;
     --warn: #f3a397; --warn-bg: #3b201c; --off: #687080; --paper: #ffffff; --paper-line: #cfd3da;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #111318; --surface: #1a1d23; --ink: #e7e9ee; --muted: #9ba2ae; --line: #2d3139;
-  --accent: #c8d2ea; --accent-ink: #111318; --accent-soft: #252b38; --ok: #74d3a0; --ok-soft: #1b2d24;
+  --accent: #c7b6ec; --accent-ink: #111318; --accent-soft: #2a2338; --ok: #74d3a0; --ok-soft: #1b2d24;
   --warn: #f3a397; --warn-bg: #3b201c; --off: #687080; --paper: #ffffff; --paper-line: #cfd3da;
   color-scheme: dark;
 }
@@ -185,6 +185,7 @@ details.protokoll pre { font: 12px/1.5 var(--font-mono); background: var(--bg); 
 .segment input { position: absolute; opacity: 0; pointer-events: none; }
 .segment label:has(input:checked) { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .segment label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.segment label:has(input:checked:focus-visible) { outline-color: var(--accent-ink); }   /* sonst gleiche Farbe wie der Hintergrund */
 .haken { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; }
 .haken input { margin-top: 3px; accent-color: var(--accent); }
 .haken:has(input:disabled) { color: var(--off); }

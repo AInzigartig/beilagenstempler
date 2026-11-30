@@ -2,6 +2,10 @@
 
 Kostenloses Web-Werkzeug zum Stempeln von Beilagen (Österreich, „Beilage ./A“) und Anlagen (Deutschland, „Anlage K 1“) für Gerichtseingaben, zum Einbrennen von Markierungen und Kommentaren und zum Erstellen des Beilagen- bzw. Anlagenverzeichnisses als Word- oder PDF-Datei.
 
+| Hell | Dunkel |
+|---|---|
+| ![Beilagenstempler, helle Ansicht](docs/screenshots/hell.png) | ![Beilagenstempler, dunkle Ansicht](docs/screenshots/dunkel.png) |
+
 **Die PDFs verlassen nie das Gerät.** Alles läuft im Browser der Nutzerin bzw. des Nutzers. Es gibt keinen Server-Code, keine Datenbank, keine Cookies, kein Tracking und keine Inhalte von fremden Servern. Die Seite ist eine Sammlung statischer Dateien.
 
 ## Funktionen
@@ -37,6 +41,7 @@ Kostenloses Web-Werkzeug zum Stempeln von Beilagen (Österreich, „Beilage ./A�
 | `fonts/` | Liberation Fonts 2.1.5 (SIL OFL) |
 | `vorlagen/` | Word-Vorlagen für die Verzeichnisse |
 | `werkzeuge/` | Python-Skripte, die Vorlagen und Textseiten erzeugen (nicht für den Server nötig) |
+| `docs/screenshots/` | Bildschirmfotos hell und dunkel für dieses README (nicht für den Server nötig) |
 | `.htaccess` | Server-Einstellungen (Dateitypen, Sicherheitsregeln, Komprimierung) |
 
 ## Online stellen
@@ -44,7 +49,7 @@ Kostenloses Web-Werkzeug zum Stempeln von Beilagen (Österreich, „Beilage ./A�
 1. **Webhosting mit Apache** und eigener Domain bei einem Anbieter mit Servern in der EU buchen (z.B. World4You, easyname, netcup, Hetzner Webhosting). Ein einfaches Paket genügt, PHP und Datenbank werden nicht gebraucht.
 2. **`js/konfig.js`** öffnen und Namen sowie Quellcode-Adresse eintragen.
 3. **`impressum.html` und `datenschutz.html`**: alle gelb markierten Platzhalter in eckigen Klammern ersetzen (Name, Anschrift, E-Mail, Hoster, Speicherdauer der Server-Protokolle). Am einfachsten in `werkzeuge/textseiten_erzeugen.py` ändern und das Skript ausführen, oder direkt in den HTML-Dateien.
-4. **Hochladen**: alle Dateien und Ordner außer `werkzeuge/` in das Hauptverzeichnis der Domain (meist `htdocs`, `html` oder `public_html`) kopieren, über den Dateimanager des Hosters oder mit FileZilla (SFTP). Wichtig: auch die Datei **`.htaccess`** hochladen. Sie ist auf manchen Computern unsichtbar, weil der Name mit einem Punkt beginnt (in FileZilla: Server, Versteckte Dateien anzeigen erzwingen).
+4. **Hochladen**: alle Dateien und Ordner außer `werkzeuge/` und `docs/` in das Hauptverzeichnis der Domain (meist `htdocs`, `html` oder `public_html`) kopieren, über den Dateimanager des Hosters oder mit FileZilla (SFTP). Wichtig: auch die Datei **`.htaccess`** hochladen. Sie ist auf manchen Computern unsichtbar, weil der Name mit einem Punkt beginnt (in FileZilla: Server, Versteckte Dateien anzeigen erzwingen).
 5. **HTTPS** im Kundenbereich des Hosters einschalten (kostenloses Let’s-Encrypt-Zertifikat). Danach in `.htaccess` die Zeile mit `Strict-Transport-Security` aktivieren.
 6. **Prüfen**: Seite öffnen, mit F12 die Entwicklerwerkzeuge öffnen. Unter „Konsole“ dürfen keine roten Fehler stehen, unter „Netzwerk“ darf nach dem Laden beim Stempeln keine neue Anfrage auftauchen. Unten auf der Seite erscheint „Alles geladen“, sobald alles bereit ist.
 
